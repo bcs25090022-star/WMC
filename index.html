@@ -1553,7 +1553,7 @@
       ];
 
       var SERVICES = ['7:30 am', '5:00 pm'];
-      var STAGES = ['Youth', 'Young adult', 'Young parent', 'Adult', 'Senior adult'];
+      var STAGES = ['7–12', '13–17', '18–25', '26–40', '41–60', '61 and above'];
 
       function currentMonth() {
         var now = new Date();
@@ -1562,30 +1562,16 @@
 
       // Example data for demos and testing (loaded only when the user asks)
       var EXAMPLE_MEMBERS = [
-        ['Grace Lau', ['lit', 'sr'], 'Adult', [0, 1], 'Public reading', 'Bible study'],
-        ['Daniel Ting', ['lit', 'wl'], 'Young parent', [0, 1], 'Leading worship, guitar', 'Music'],
-        ['Mary Wong', ['lit', 'sr'], 'Senior adult', [0, 1], 'Public reading', 'Prayer ministry'],
-        ['Peter Ling', ['lit', 'pa'], 'Adult', [0], 'Sound systems', 'Technology'],
-        ['Ruth Tiong', ['wl', 'sr'], 'Young adult', [0, 1], 'Singing', 'Youth ministry'],
-        ['Samuel Hii', ['wl', 'pia'], 'Youth', [0, 1], 'Piano, singing', 'Music'],
-        ['Joanna Ngu', ['wl', 'us'], 'Young parent', [1], 'Singing', 'Welcoming newcomers'],
-        ['David Kiu', ['sr', 'pc'], 'Young adult', [0, 1], 'Slides, video editing', 'Media'],
-        ['Rebecca Sia', ['us', 'sr'], 'Adult', [0, 1], 'Hospitality', 'Welcoming newcomers'],
-        ['Jonathan Yii', ['us', 'lit'], 'Youth', [0, 1], '', 'Leading'],
-        ['Lydia Ting', ['us'], 'Senior adult', [0], 'Hospitality', 'Caring for the elderly'],
-        ['Michael Wong', ['us', 'pc'], 'Young parent', [0, 1], 'Computers', 'Technology'],
-        ['Sarah Lau', ['us'], 'Young parent', [0, 1], 'Hospitality', 'Children'],
-        ['Andrew Tang', ['us', 'lit'], 'Adult', [0, 1], 'Public speaking', ''],
-        ['Priscilla Ngu', ['us'], 'Senior adult', [0], 'Welcoming', 'Prayer ministry'],
-        ['Naomi Hii', ['pia'], 'Youth', [0, 1], 'Piano', 'Music'],
-        ['Caleb Tiong', ['pia', 'wl'], 'Young adult', [1], 'Piano, keyboard', 'Music'],
-        ['Stephen Lim', ['pa'], 'Adult', [0, 1], 'Sound mixing', 'Technology'],
-        ['Philip Ding', ['pa', 'pc'], 'Young adult', [0, 1], 'Audio, slides', 'Media'],
-        ['James Kho', ['pc', 'us'], 'Adult', [1], 'Slides', ''],
-        ['Hannah Chiong', ['lit', 'sr'], 'Adult', [0, 1], 'Public reading', 'Bible study'],
-        ['Thomas Ling', ['pia', 'pa'], 'Young parent', [0, 1], 'Organ, piano', 'Music'],
-        ['Lois Chua', ['us', 'pc'], 'Young adult', [0, 1], '', 'Media'],
-        ['Nathan Ho', ['wl', 'lit'], 'Young adult', [0, 1], 'Leading worship', 'Youth ministry']
+        ['Grace Lau', ['lit', 'sr'], '41–60', [0, 1], 'Public reading', 'Bible study'],
+        ['Daniel Ting', ['wl', 'lit'], '26–40', [0, 1], 'Leading worship, guitar', 'Music'],
+        ['Ruth Tiong', ['sr', 'wl'], '18–25', [1], 'Singing', 'Youth ministry'],
+        ['Samuel Hii', ['pia'], '13–17', [0, 1], 'Piano', 'Music'],
+        ['Joshua Chan', ['pia', 'us'], '18–25', [0, 1], 'Keyboard', 'Music'],
+        ['Michael Wong', ['pc', 'us'], '26–40', [0, 1], 'Computers', 'Technology'],
+        ['Sarah Lau', ['us'], '26–40', [0, 1], 'Hospitality', 'Welcoming newcomers'],
+        ['Peter Ling', ['pa'], '41–60', [0], 'Sound systems', 'Technology'],
+        ['Stephen Lim', ['pa', 'pc'], '18–25', [0, 1], 'Sound mixing', 'Media'],
+        ['Mary Wong', ['us', 'lit'], '61 and above', [0, 1], 'Welcoming', 'Prayer ministry']
       ];
 
       function createExampleState(month, cap) {
@@ -1596,12 +1582,10 @@
           var f = members.find(function (m) { return m.name === name; });
           return f ? f.id : '';
         };
-        members.find(function (m) { return m.name === 'Hannah Chiong'; }).onBreak = true;
+        members.find(function (m) { return m.name === 'Mary Wong'; }).onBreak = true;
 
         // Absence dates placed inside the chosen month so they show up straight away
         var sundays = getSundaysOfMonth(month);
-        var y = Number(month.slice(0, 4)), mo = Number(month.slice(5, 7));
-        var nextEnd = toIsoDate(new Date(y, mo + 1, 0));
         var sun2 = sundays[1] || sundays[0];
         var sun3 = sundays[2] || sundays[sundays.length - 1];
         var weekEnd = toIsoDate(new Date(parseIso(sun3).getTime() + 6 * 86400000));
@@ -1609,9 +1593,8 @@
         return {
           members: members,
           away: [
-            { id: 'a1', memberId: id('Mary Wong'), from: month + '-01', to: nextEnd, note: 'Overseas visiting family' },
-            { id: 'a2', memberId: id('Daniel Ting'), from: sun2, to: sun2, note: 'Work trip' },
-            { id: 'a3', memberId: id('Lydia Ting'), from: sun3, to: weekEnd, note: 'Balik kampung' }
+            { id: 'a1', memberId: id('Daniel Ting'), from: sun2, to: sun2, note: 'Work trip' },
+            { id: 'a2', memberId: id('Grace Lau'), from: sun3, to: weekEnd, note: 'Balik kampung' }
           ],
           pairs: [
             { id: 'p1', a: id('Michael Wong'), b: id('Sarah Lau'), type: 'together' },
@@ -1964,7 +1947,7 @@
           warnings.push('Already serving this Sunday');
         }
         if (member.onBreak) {
-          warnings.push('Taking a break');
+          warnings.push('Paused from serving');
         }
         getPartners(member.id, 'apart').forEach(function (pid) {
           if ((sunMap[pid] || 0) > 0) {
@@ -2594,7 +2577,7 @@
                   '<input id="member-name-input" class="input" type="text" placeholder="e.g. Joseph Wong" value="' + escapeHtml(ui.memberFormName) + '" />' +
                 '</div>' +
                 '<div class="field">' +
-                  '<label for="member-stage-input">Stage of life</label>' +
+                  '<label for="member-stage-input">Age range</label>' +
                   '<select id="member-stage-input" class="input">' + stageOptions(ui.memberFormStage) + '</select>' +
                 '</div>' +
               '</div>' +
@@ -2635,10 +2618,10 @@
             return '<span class="role-tag">' + renderRoleIcon(role.icon) + '<span>' + escapeHtml(role.name) + '</span></span>';
           }).join('') || '<span class="role-tag role-tag--none">No roles ticked yet</span>';
           var infoTags = '';
-          if (m.stage) infoTags += '<span class="role-tag">' + escapeHtml(m.stage) + '</span>';
+          if (m.stage) infoTags += '<span class="role-tag">Age ' + escapeHtml(m.stage) + '</span>';
           if (serviceLabel(m)) infoTags += '<span class="role-tag">' + serviceLabel(m) + '</span>';
           tags = infoTags + tags;
-          if (m.onBreak) tags = '<span class="break-tag">Taking a break</span>' + tags;
+          if (m.onBreak) tags = '<span class="break-tag">Paused, not scheduled</span>' + tags;
           var extraLine = [m.gifts ? 'Gifts: ' + m.gifts : '', m.interests ? 'Interests: ' + m.interests : ''].filter(Boolean).join('   |   ');
           var chips = ROLES.map(function (role) {
             var active = m.roles.indexOf(role.id) !== -1;
@@ -2651,12 +2634,11 @@
           }).join('');
 
           return (
-            '<article class="member-card' + (m.onBreak ? ' member-card--break' : '') + '" data-member-name="' + escapeHtml(m.name.toLowerCase()) + '"' + (ui.memberSearch && m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) === -1 ? ' hidden' : '') + '>' +
+            '<article class="member-card' + (m.onBreak && !isEditing ? ' member-card--break' : '') + '" data-member-name="' + escapeHtml(m.name.toLowerCase()) + '"' + (ui.memberSearch && m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) === -1 ? ' hidden' : '') + '>' +
               '<div class="member-top">' +
                 '<span class="member-name">' + escapeHtml(m.name) + '</span>' +
                 '<div class="member-actions">' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-edit-roles="' + escapeHtml(m.id) + '" aria-expanded="' + isEditing + '">' + (isEditing ? 'Done' : 'Edit') + '</button>' +
-                  '<button type="button" class="btn btn-sm btn-secondary" data-toggle-break="' + escapeHtml(m.id) + '" aria-pressed="' + !!m.onBreak + '">' + (m.onBreak ? 'Back from break' : 'Taking a break') + '</button>' +
                   '<button type="button" class="btn btn-sm ' + (isConfirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-delete-member="' + escapeHtml(m.id) + '">' +
                     (isConfirming ? 'Tap again to delete' : 'Delete') +
                   '</button>' +
@@ -2666,13 +2648,20 @@
                 ? '<div class="member-edit">' +
                     '<div class="form-row">' +
                       '<div class="field"><label for="edit-name-' + escapeHtml(m.id) + '">Full name</label><input id="edit-name-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="name" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.name) + '" /></div>' +
-                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Stage of life</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select></div>' +
+                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Age range</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select></div>' +
                     '</div>' +
                     '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div></div>' +
                     '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div></div>' +
                     '<div class="form-row">' +
                       '<div class="field"><label for="edit-gifts-' + escapeHtml(m.id) + '">Gifts and skills</label><input id="edit-gifts-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="gifts" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.gifts || '') + '" /></div>' +
                       '<div class="field"><label for="edit-interests-' + escapeHtml(m.id) + '">Interests</label><input id="edit-interests-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="interests" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.interests || '') + '" /></div>' +
+                    '</div>' +
+                    '<div class="field"><label>Serving status</label>' +
+                      '<div class="role-chips">' +
+                        '<button type="button" class="role-chip" data-toggle-break="' + escapeHtml(m.id) + '" data-set="active" aria-pressed="' + !m.onBreak + '"><span>Active</span></button>' +
+                        '<button type="button" class="role-chip" data-toggle-break="' + escapeHtml(m.id) + '" data-set="paused" aria-pressed="' + !!m.onBreak + '"><span>Paused</span></button>' +
+                      '</div>' +
+                      '<p class="panel-sub" style="margin:4px 0 0;">Pause a member who has asked for a rest. They are not scheduled until you set them back to Active.</p>' +
                     '</div>' +
                     '<p class="panel-sub" style="margin:0;">Changes save automatically.</p>' +
                   '</div>'
@@ -2914,7 +2903,7 @@
             issues.push('Already serving this Sunday');
           }
           if (m.onBreak) {
-            issues.push('Taking a break');
+            issues.push('Paused');
           }
           getPartners(m.id, 'apart').forEach(function (pid) {
             if ((sundayCounts[pid] || 0) > 0) issues.push('Kept apart from ' + getMemberById(pid).name);
@@ -3210,15 +3199,15 @@
           return;
         }
 
-        // Members: Taking a break on / off (US9)
+        // Members: Pause serving on / off (US9)
         var breakBtn = target.closest('[data-toggle-break]');
         if (breakBtn) {
           var bm = getMemberById(breakBtn.getAttribute('data-toggle-break'));
           if (bm) {
-            bm.onBreak = !bm.onBreak;
+            bm.onBreak = breakBtn.getAttribute('data-set') === 'paused';
             saveState();
             render();
-            var bAgain = document.querySelector('[data-toggle-break="' + bm.id + '"]');
+            var bAgain = document.querySelector('[data-toggle-break="' + bm.id + '"][data-set="' + breakBtn.getAttribute('data-set') + '"]');
             if (bAgain) bAgain.focus();
           }
           return;
