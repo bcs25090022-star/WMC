@@ -1,0 +1,6 @@
+{
+  "name": "WMC Church Helper",
+  "description": "Weekly worship roster and volunteer availability planner for a Methodist church in Sibu, Malaysia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
