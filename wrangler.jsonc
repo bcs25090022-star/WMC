@@ -1,8 +1,0 @@
-// Cloudflare deploy settings: this app is a static site (index.html), no server code.
-{
-  "name": "church-scheduling",
-  "compatibility_date": "2026-11-01",
-  "assets": {
-    "directory": "."
-  }
-}
