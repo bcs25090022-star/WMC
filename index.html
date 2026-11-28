@@ -1092,6 +1092,85 @@
       display: none !important;
     }
 
+    .member-card--break {
+      opacity: 0.72;
+    }
+
+    .break-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .pair-form {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+      gap: 12px;
+      align-items: end;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .pair-form {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .pair-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .pair-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    .pair-names {
+      flex: 1 1 14em;
+      font-weight: 700;
+    }
+
+    .pair-type {
+      display: inline-flex;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+    }
+
+    .pair-type--apart {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .good-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
     .btn-quiet {
       background: transparent;
       border-color: transparent;
@@ -1435,7 +1514,7 @@
     (function () {
       'use strict';
 
-      var STORAGE_KEY = 'wmc-roster-v2';
+      var STORAGE_KEY = 'wmc-roster-v3';
       var THEME_KEY = 'wmc-roster-theme';
 
       var ROLES = [
@@ -1498,6 +1577,10 @@
             { id: 'a2', memberId: findId('Daniel Ting'), from: '2026-12-13', to: '2026-12-13', note: 'Work trip' },
             { id: 'a3', memberId: findId('Lydia Ting'), from: '2026-12-20', to: '2026-12-27', note: 'Balik kampung' }
           ],
+          pairs: [
+            { id: 'p1', a: findId('Michael Wong'), b: findId('Sarah Lau'), type: 'together' },
+            { id: 'p2', a: findId('Peter Ling'), b: findId('Stephen Lim'), type: 'apart' }
+          ],
           cap: 3,
           month: '2026-12',
           roster: null
@@ -1515,6 +1598,7 @@
           return {
             members: parsed.members,
             away: parsed.away,
+            pairs: Array.isArray(parsed.pairs) ? parsed.pairs : [],
             cap: clampCap(parsed.cap),
             month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : '2026-12',
             roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null
@@ -1718,6 +1802,20 @@
         return state.members.find(function (m) { return m.id === memberId; }) || null;
       }
 
+      // Special arrangements (US8): partners linked as 'together' or 'apart'
+      function getPartners(memberId, type) {
+        return (state.pairs || []).filter(function (p) {
+          return p.type === type && (p.a === memberId || p.b === memberId);
+        }).map(function (p) {
+          return p.a === memberId ? p.b : p.a;
+        }).filter(function (id) { return !!getMemberById(id); });
+      }
+
+      function isOnBreak(memberId) {
+        var m = getMemberById(memberId);
+        return !!(m && m.onBreak);
+      }
+
       function isMemberAwayOnDate(memberId, isoDate) {
         return state.away.some(function (a) {
           return a.memberId === memberId && a.from <= isoDate && isoDate <= a.to;
@@ -1805,6 +1903,19 @@
         if ((sunMap[member.id] || 0) > 1) {
           warnings.push('Already serving this Sunday');
         }
+        if (member.onBreak) {
+          warnings.push('Taking a break');
+        }
+        getPartners(member.id, 'apart').forEach(function (pid) {
+          if ((sunMap[pid] || 0) > 0) {
+            warnings.push('Should be kept apart from ' + getMemberById(pid).name);
+          }
+        });
+        getPartners(member.id, 'together').forEach(function (pid) {
+          if (!(sunMap[pid] || 0)) {
+            warnings.push('Should serve with ' + getMemberById(pid).name);
+          }
+        });
         return warnings;
       }
 
@@ -1826,7 +1937,9 @@
                     m.roles.indexOf(role.id) !== -1 &&
                     !isMemberAwayOnDate(m.id, date) &&
                     (dutyCounts[m.id] || 0) < state.cap &&
-                    !assignedThisSunday[m.id]
+                    !assignedThisSunday[m.id] &&
+                    !m.onBreak &&
+                    !getPartners(m.id, 'apart').some(function (pid) { return assignedThisSunday[pid]; })
                   );
                 });
 
@@ -1837,8 +1950,16 @@
 
                 // Randomize order first so ties break at random, then sort by fewest duties
                 candidates.sort(function () { return Math.random() - 0.5; });
+                // Members whose 'serve together' partner is already on this Sunday come first
+                var partnerHere = function (m) {
+                  var partners = getPartners(m.id, 'together');
+                  if (partners.some(function (pid) { return assignedThisSunday[pid]; })) return 0;
+                  // Partner cannot serve this Sunday: pick this member only if nobody else fits
+                  if (partners.some(function (pid) { return isMemberAwayOnDate(pid, date) || isOnBreak(pid) || (dutyCounts[pid] || 0) >= state.cap; })) return 2;
+                  return 1;
+                };
                 candidates.sort(function (a, b) {
-                  return (dutyCounts[a.id] || 0) - (dutyCounts[b.id] || 0);
+                  return (partnerHere(a) - partnerHere(b)) || ((dutyCounts[a.id] || 0) - (dutyCounts[b.id] || 0));
                 });
 
                 var chosen = candidates[0];
@@ -1850,10 +1971,41 @@
           });
         });
 
+        repairTogetherPairs(sundays, cells, dutyCounts);
+
         return {
           month: monthStr,
           cells: cells
         };
+      }
+
+      // After filling, try to bring 'serve together' partners onto the same Sunday
+      // by giving the missing partner a slot held by someone with no arrangement.
+      function repairTogetherPairs(sundays, cells, dutyCounts) {
+        (state.pairs || []).filter(function (p) { return p.type === 'together'; }).forEach(function (pair) {
+          sundays.forEach(function (date) {
+            var keys = Object.keys(cells).filter(function (k) { return k.indexOf(date + '|') === 0; });
+            var here = {};
+            keys.forEach(function (k) { if (cells[k]) here[cells[k]] = true; });
+            var missing = null;
+            if (here[pair.a] && !here[pair.b]) missing = pair.b;
+            if (here[pair.b] && !here[pair.a]) missing = pair.a;
+            var mm = missing ? getMemberById(missing) : null;
+            if (!mm || mm.onBreak || isMemberAwayOnDate(mm.id, date) || (dutyCounts[mm.id] || 0) >= state.cap) return;
+            if (getPartners(mm.id, 'apart').some(function (pid) { return here[pid]; })) return;
+            var linked = function (id) {
+              return (state.pairs || []).some(function (p) { return p.a === id || p.b === id; });
+            };
+            var slot = keys.find(function (k) {
+              var info = parseSlotKey(k);
+              return mm.roles.indexOf(info.roleId) !== -1 && (!cells[k] || !linked(cells[k]));
+            });
+            if (!slot) return;
+            if (cells[slot]) dutyCounts[cells[slot]] = (dutyCounts[cells[slot]] || 1) - 1;
+            cells[slot] = mm.id;
+            dutyCounts[mm.id] = (dutyCounts[mm.id] || 0) + 1;
+          });
+        });
       }
 
       function buildWhatsAppText(roster) {
@@ -2031,6 +2183,10 @@
         confirmDeleteMemberId: null,
         editRolesMemberId: null,
         memberSearch: '',
+        pairA: '',
+        pairB: '',
+        pairType: 'together',
+        pairError: '',
         confirmReset: false,
         copyStatus: '',
         copyFallbackText: '',
@@ -2375,6 +2531,7 @@
           var tags = ROLES.filter(function (role) { return m.roles.indexOf(role.id) !== -1; }).map(function (role) {
             return '<span class="role-tag">' + renderRoleIcon(role.icon) + '<span>' + escapeHtml(role.name) + '</span></span>';
           }).join('') || '<span class="role-tag role-tag--none">No roles ticked yet</span>';
+          if (m.onBreak) tags = '<span class="break-tag">Taking a break</span>' + tags;
           var chips = ROLES.map(function (role) {
             var active = m.roles.indexOf(role.id) !== -1;
             return (
@@ -2386,11 +2543,12 @@
           }).join('');
 
           return (
-            '<article class="member-card" data-member-name="' + escapeHtml(m.name.toLowerCase()) + '"' + (ui.memberSearch && m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) === -1 ? ' hidden' : '') + '>' +
+            '<article class="member-card' + (m.onBreak ? ' member-card--break' : '') + '" data-member-name="' + escapeHtml(m.name.toLowerCase()) + '"' + (ui.memberSearch && m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) === -1 ? ' hidden' : '') + '>' +
               '<div class="member-top">' +
                 '<span class="member-name">' + escapeHtml(m.name) + '</span>' +
                 '<div class="member-actions">' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-edit-roles="' + escapeHtml(m.id) + '" aria-expanded="' + isEditing + '">' + (isEditing ? 'Done' : 'Edit roles') + '</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" data-toggle-break="' + escapeHtml(m.id) + '" aria-pressed="' + !!m.onBreak + '">' + (m.onBreak ? 'Back from break' : 'Taking a break') + '</button>' +
                   '<button type="button" class="btn btn-sm ' + (isConfirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-delete-member="' + escapeHtml(m.id) + '">' +
                     (isConfirming ? 'Tap again to delete' : 'Delete') +
                   '</button>' +
@@ -2403,8 +2561,42 @@
           );
         }).join('');
 
+        var pairOptions = function (selected) {
+          return '<option value="">Choose a member</option>' + sorted.map(function (m) {
+            return '<option value="' + escapeHtml(m.id) + '"' + (selected === m.id ? ' selected' : '') + '>' + escapeHtml(m.name) + '</option>';
+          }).join('');
+        };
+        var pairRows = (state.pairs || []).filter(function (p) {
+          return getMemberById(p.a) && getMemberById(p.b);
+        }).map(function (p) {
+          return (
+            '<div class="pair-row">' +
+              '<span class="pair-names">' + escapeHtml(getMemberById(p.a).name) + ' and ' + escapeHtml(getMemberById(p.b).name) + '</span>' +
+              '<span class="pair-type' + (p.type === 'apart' ? ' pair-type--apart' : '') + '">' + (p.type === 'apart' ? 'Keep apart' : 'Serve together') + '</span>' +
+              '<button type="button" class="btn btn-sm btn-quiet" data-remove-pair="' + escapeHtml(p.id) + '">Remove</button>' +
+            '</div>'
+          );
+        }).join('');
+        var pairsHtml =
+          '<section class="panel" aria-labelledby="pairs-heading">' +
+            '<h2 id="pairs-heading" class="panel-title">Special arrangements</h2>' +
+            '<p class="panel-sub">Couples who should serve on the same Sunday, or members who should not serve on the same Sunday.</p>' +
+            '<form id="add-pair-form" class="pair-form">' +
+              '<div class="field"><label for="pair-a-select">Member</label><select id="pair-a-select" class="input">' + pairOptions(ui.pairA) + '</select></div>' +
+              '<div class="field"><label for="pair-b-select">And member</label><select id="pair-b-select" class="input">' + pairOptions(ui.pairB) + '</select></div>' +
+              '<div class="field"><label for="pair-type-select">Arrangement</label><select id="pair-type-select" class="input">' +
+                '<option value="together"' + (ui.pairType === 'together' ? ' selected' : '') + '>Serve together</option>' +
+                '<option value="apart"' + (ui.pairType === 'apart' ? ' selected' : '') + '>Keep apart</option>' +
+              '</select></div>' +
+              '<button type="submit" class="btn btn-primary">Add arrangement</button>' +
+            '</form>' +
+            (ui.pairError ? '<div class="form-error" role="alert" style="margin-top:10px;">' + escapeHtml(ui.pairError) + '</div>' : '') +
+            '<div class="pair-list">' + (pairRows || '<p class="panel-sub" style="margin:0;">No arrangements yet.</p>') + '</div>' +
+          '</section>';
+
         return (
           formHtml +
+          pairsHtml +
           '<section class="panel" aria-labelledby="members-list-heading">' +
             '<h2 id="members-list-heading" class="panel-title">Church volunteers (' + state.members.length + ')</h2>' +
             '<p class="panel-sub">Tap Edit roles to change what someone can serve in.</p>' +
@@ -2586,17 +2778,30 @@
           if (sunCount > 0) {
             issues.push('Already serving this Sunday');
           }
+          if (m.onBreak) {
+            issues.push('Taking a break');
+          }
+          getPartners(m.id, 'apart').forEach(function (pid) {
+            if ((sundayCounts[pid] || 0) > 0) issues.push('Kept apart from ' + getMemberById(pid).name);
+          });
+          var withPartner = getPartners(m.id, 'together').filter(function (pid) {
+            return (sundayCounts[pid] || 0) > 0;
+          }).map(function (pid) { return getMemberById(pid).name; });
 
           return {
             member: m,
             count: count,
-            issues: issues
+            issues: issues,
+            withPartner: withPartner
           };
         });
 
         candidates.sort(function (a, b) {
           if (a.issues.length !== b.issues.length) {
             return a.issues.length - b.issues.length;
+          }
+          if ((a.withPartner.length > 0) !== (b.withPartner.length > 0)) {
+            return a.withPartner.length > 0 ? -1 : 1;
           }
           if (a.count !== b.count) {
             return a.count - b.count;
@@ -2616,7 +2821,9 @@
                 '<button type="button" class="swap-btn' + (hasIssues ? ' swap-btn--has-issues' : '') + '" data-pick-member="' + escapeHtml(c.member.id) + '">' +
                   '<div style="min-width:0;">' +
                     '<div style="font-weight:700;font-size:1rem;">' + escapeHtml(c.member.name) + '</div>' +
-                    (hasIssues ? '<div class="swap-issues">' + issueTags + '</div>' : '') +
+                    (hasIssues || c.withPartner.length ? '<div class="swap-issues">' +
+                      (c.withPartner.length ? '<span class="good-tag">Serves with ' + escapeHtml(c.withPartner.join(', ')) + '</span>' : '') +
+                      issueTags + '</div>' : '') +
                   '</div>' +
                   '<span class="swap-count">' + c.count + ' ' + (c.count === 1 ? 'duty' : 'duties') + '</span>' +
                 '</button>'
@@ -2826,6 +3033,30 @@
           return;
         }
 
+        // Members: Taking a break on / off (US9)
+        var breakBtn = target.closest('[data-toggle-break]');
+        if (breakBtn) {
+          var bm = getMemberById(breakBtn.getAttribute('data-toggle-break'));
+          if (bm) {
+            bm.onBreak = !bm.onBreak;
+            saveState();
+            render();
+            var bAgain = document.querySelector('[data-toggle-break="' + bm.id + '"]');
+            if (bAgain) bAgain.focus();
+          }
+          return;
+        }
+
+        // Members: Remove a special arrangement (US8)
+        var rmPair = target.closest('[data-remove-pair]');
+        if (rmPair) {
+          var pid = rmPair.getAttribute('data-remove-pair');
+          state.pairs = (state.pairs || []).filter(function (p) { return p.id !== pid; });
+          saveState();
+          render();
+          return;
+        }
+
         // Members: Expand / collapse role editing
         var editRolesBtn = target.closest('[data-edit-roles]');
         if (editRolesBtn) {
@@ -2854,6 +3085,7 @@
             ui.confirmDeleteMemberId = null;
             state.members = state.members.filter(function (m) { return m.id !== delId; });
             state.away = state.away.filter(function (a) { return a.memberId !== delId; });
+            state.pairs = (state.pairs || []).filter(function (p) { return p.a !== delId && p.b !== delId; });
             if (state.roster && state.roster.cells) {
               Object.keys(state.roster.cells).forEach(function (k) {
                 if (state.roster.cells[k] === delId) {
@@ -2912,6 +3144,12 @@
           ui.awayFormFrom = target.value;
         } else if (target.id === 'away-to-input') {
           ui.awayFormTo = target.value;
+        } else if (target.id === 'pair-a-select') {
+          ui.pairA = target.value;
+        } else if (target.id === 'pair-b-select') {
+          ui.pairB = target.value;
+        } else if (target.id === 'pair-type-select') {
+          ui.pairType = target.value === 'apart' ? 'apart' : 'together';
         }
       });
 
@@ -2955,6 +3193,23 @@
           ui.memberFormRoles = [];
           ui.memberFormError = '';
           saveState();
+          render();
+        } else if (form.id === 'add-pair-form') {
+          e.preventDefault();
+          var pa = ui.pairA, pb = ui.pairB;
+          if (!pa || !pb) {
+            ui.pairError = 'Choose two members.';
+          } else if (pa === pb) {
+            ui.pairError = 'Choose two different members.';
+          } else if ((state.pairs || []).some(function (p) { return (p.a === pa && p.b === pb) || (p.a === pb && p.b === pa); })) {
+            ui.pairError = 'These two members already have an arrangement. Remove it first to change it.';
+          } else {
+            state.pairs = (state.pairs || []).concat([{ id: 'p' + Date.now(), a: pa, b: pb, type: ui.pairType }]);
+            ui.pairA = '';
+            ui.pairB = '';
+            ui.pairError = '';
+            saveState();
+          }
           render();
         } else if (form.id === 'add-away-form') {
           e.preventDefault();
