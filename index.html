@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WMC Roster Helper</title>
+  <title>Church Scheduling System</title>
   <meta
     name="description"
     content="Worship roster planner for Wesley Methodist Church Sibu, Sarawak."
@@ -298,41 +298,6 @@
     }
 
     /* Tasks Accordion */
-    .tasks-box {
-      background: var(--surface-tint);
-      border: 2px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-    }
-
-    .tasks-summary {
-      list-style: none;
-      min-height: 48px;
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      cursor: pointer;
-      font-weight: 700;
-      background: var(--surface-tint);
-      user-select: none;
-    }
-
-    .tasks-summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .tasks-list {
-      margin: 0;
-      padding: 12px 18px 16px 36px;
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 0.96rem;
-    }
 
     /* Tinted Panels (#EEF3FC) */
     .panel {
@@ -1092,6 +1057,60 @@
       display: none !important;
     }
 
+    .member-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 600px) {
+      .form-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .member-edit {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .member-extra {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .empty-note {
+      margin: 8px 0 0;
+      padding: 14px 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      color: var(--text-muted);
+    }
+
+    .notice-bar {
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      font-weight: 700;
+    }
+
+    .empty-note a, .notice-bar a {
+      color: inherit;
+      text-decoration: underline;
+    }
+
     .member-card--break {
       opacity: 0.72;
     }
@@ -1442,7 +1461,7 @@
             class="brand-logo"
           />
           <div>
-            <h1 class="brand-title">Roster Helper</h1>
+            <h1 class="brand-title">Church Scheduling System</h1>
             <p class="brand-sub">
               <span class="font-script">Wesley</span>
               <span>Methodist Church Sibu · English Congregation</span>
@@ -1459,36 +1478,19 @@
       <nav class="nav-tabs" aria-label="Main pages">
         <a href="#roster" class="nav-tab" data-route="roster">Roster</a>
         <a href="#members" class="nav-tab" data-route="members">Members</a>
-        <a href="#availability" class="nav-tab" data-route="availability">Away dates</a>
+        <a href="#availability" class="nav-tab" data-route="availability">Absence Dates</a>
       </nav>
     </div>
   </header>
 
   <main class="main-wrap">
-    <details class="tasks-box">
-      <summary class="tasks-summary">
-        <span>Tasks to try during the test</span>
-        <span aria-hidden="true">▾</span>
-      </summary>
-      <ol class="tasks-list">
-        <li>Add a new member, Joseph Wong, who can serve as an Usher.</li>
-        <li>Record that Grace Lau is away on 20 December 2026.</li>
-        <li>Generate the December 2026 roster.</li>
-        <li>Change the 7:30 am Pianist on 13 December to someone else.</li>
-        <li>A volunteer messages that they cannot come on 6 December. Mark them away and pick a replacement.</li>
-        <li>Download the roster as a PDF so it can be sent in the WhatsApp group.</li>
-      </ol>
-    </details>
 
     <div id="app-view"></div>
   </main>
 
   <footer class="site-footer">
     <div class="footer-card">
-      <p>The names here are made-up sample data for testing. Changes are saved in this browser only.</p>
-      <button type="button" id="reset-sample-btn" class="btn btn-secondary btn-sm">
-        Reset sample data
-      </button>
+      <p>Your data is saved in this browser on this device.</p>
     </div>
   </footer>
 
@@ -1514,7 +1516,7 @@
     (function () {
       'use strict';
 
-      var STORAGE_KEY = 'wmc-roster-v3';
+      var STORAGE_KEY = 'church-scheduling-v1';
       var THEME_KEY = 'wmc-roster-theme';
 
       var ROLES = [
@@ -1528,61 +1530,20 @@
       ];
 
       var SERVICES = ['7:30 am', '5:00 pm'];
+      var STAGES = ['Youth', 'Young adult', 'Young parent', 'Adult', 'Senior adult'];
 
-      var SAMPLE_MEMBERS_SPEC = [
-        ['Grace Lau', ['lit', 'sr']],
-        ['Daniel Ting', ['lit', 'wl']],
-        ['Mary Wong', ['lit', 'sr']],
-        ['Peter Ling', ['lit', 'pa']],
-        ['Ruth Tiong', ['wl', 'sr']],
-        ['Samuel Hii', ['wl', 'pia']],
-        ['Joanna Ngu', ['wl', 'us']],
-        ['David Kiu', ['sr', 'pc']],
-        ['Rebecca Sia', ['us', 'sr']],
-        ['Jonathan Yii', ['us']],
-        ['Lydia Ting', ['us']],
-        ['Michael Wong', ['us', 'pc']],
-        ['Sarah Lau', ['us']],
-        ['Andrew Tang', ['us', 'lit']],
-        ['Priscilla Ngu', ['us']],
-        ['Naomi Hii', ['pia']],
-        ['Caleb Tiong', ['pia', 'wl']],
-        ['Stephen Lim', ['pa']],
-        ['Philip Ding', ['pa', 'pc']],
-        ['James Kho', ['pc', 'us']],
-        ['Hannah Chiong', ['lit', 'sr']],
-        ['Thomas Ling', ['pia', 'pa']],
-        ['Lois Chua', ['us', 'pc']],
-        ['Nathan Ho', ['wl', 'lit']]
-      ];
+      function currentMonth() {
+        var now = new Date();
+        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      }
 
-      function createSampleState() {
-        var members = SAMPLE_MEMBERS_SPEC.map(function (entry, idx) {
-          return {
-            id: 'm' + (idx + 1),
-            name: entry[0],
-            roles: entry[1].slice()
-          };
-        });
-
-        function findId(name) {
-          var found = members.find(function (m) { return m.name === name; });
-          return found ? found.id : '';
-        }
-
+      function createEmptyState() {
         return {
-          members: members,
-          away: [
-            { id: 'a1', memberId: findId('Mary Wong'), from: '2026-12-01', to: '2027-01-31', note: 'Overseas visiting family' },
-            { id: 'a2', memberId: findId('Daniel Ting'), from: '2026-12-13', to: '2026-12-13', note: 'Work trip' },
-            { id: 'a3', memberId: findId('Lydia Ting'), from: '2026-12-20', to: '2026-12-27', note: 'Balik kampung' }
-          ],
-          pairs: [
-            { id: 'p1', a: findId('Michael Wong'), b: findId('Sarah Lau'), type: 'together' },
-            { id: 'p2', a: findId('Peter Ling'), b: findId('Stephen Lim'), type: 'apart' }
-          ],
+          members: [],
+          away: [],
+          pairs: [],
           cap: 3,
-          month: '2026-12',
+          month: currentMonth(),
           roster: null
         };
       }
@@ -1590,21 +1551,21 @@
       function loadState() {
         try {
           var raw = window.localStorage.getItem(STORAGE_KEY);
-          if (!raw) return createSampleState();
+          if (!raw) return createEmptyState();
           var parsed = JSON.parse(raw);
           if (!parsed || !Array.isArray(parsed.members) || !Array.isArray(parsed.away)) {
-            return createSampleState();
+            return createEmptyState();
           }
           return {
             members: parsed.members,
             away: parsed.away,
             pairs: Array.isArray(parsed.pairs) ? parsed.pairs : [],
             cap: clampCap(parsed.cap),
-            month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : '2026-12',
+            month: typeof parsed.month === 'string' && /^\d{4}-\d{2}$/.test(parsed.month) ? parsed.month : currentMonth(),
             roster: parsed.roster && typeof parsed.roster === 'object' ? parsed.roster : null
           };
         } catch (err) {
-          return createSampleState();
+          return createEmptyState();
         }
       }
 
@@ -1811,6 +1772,16 @@
         }).filter(function (id) { return !!getMemberById(id); });
       }
 
+      // Which services a member can usually serve (0 = 7:30 am, 1 = 5:00 pm). Missing = both.
+      function servesAt(member, sIdx) {
+        return !member.services || member.services.length === 0 || member.services.indexOf(sIdx) !== -1;
+      }
+
+      function serviceLabel(member) {
+        if (!member.services || member.services.length !== 1) return '';
+        return member.services[0] === 0 ? 'Morning only' : 'Evening only';
+      }
+
       function isOnBreak(memberId) {
         var m = getMemberById(memberId);
         return !!(m && m.onBreak);
@@ -1894,7 +1865,10 @@
           warnings.push("Doesn't have that role ticked");
         }
         if (isMemberAwayOnDate(member.id, info.date)) {
-          warnings.push('Away on this date');
+          warnings.push('Absent on this date');
+        }
+        if (!servesAt(member, info.serviceIndex)) {
+          warnings.push('Not available for the ' + SERVICES[info.serviceIndex] + ' service');
         }
         if ((dutyCounts[member.id] || 0) > state.cap) {
           warnings.push('Over the monthly limit (' + dutyCounts[member.id] + '/' + state.cap + ')');
@@ -1935,6 +1909,7 @@
                 var candidates = state.members.filter(function (m) {
                   return (
                     m.roles.indexOf(role.id) !== -1 &&
+                    servesAt(m, sIdx) &&
                     !isMemberAwayOnDate(m.id, date) &&
                     (dutyCounts[m.id] || 0) < state.cap &&
                     !assignedThisSunday[m.id] &&
@@ -1998,7 +1973,7 @@
             };
             var slot = keys.find(function (k) {
               var info = parseSlotKey(k);
-              return mm.roles.indexOf(info.roleId) !== -1 && (!cells[k] || !linked(cells[k]));
+              return mm.roles.indexOf(info.roleId) !== -1 && servesAt(mm, info.serviceIndex) && (!cells[k] || !linked(cells[k]));
             });
             if (!slot) return;
             if (cells[slot]) dutyCounts[cells[slot]] = (dutyCounts[cells[slot]] || 1) - 1;
@@ -2144,10 +2119,10 @@
         doc.setTextColor(20, 27, 45);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(10.5);
-        doc.text('Away this month', 10, y);
+        doc.text('Absent this month', 10, y);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9.5);
-        doc.text(doc.splitTextToSize(awayNow.length ? awayNow.join(',  ') : 'Nobody has told us they will be away.', 170), 10, y + 5.5);
+        doc.text(doc.splitTextToSize(awayNow.length ? awayNow.join(',  ') : 'No absences recorded.', 170), 10, y + 5.5);
 
         doc.setFillColor(238, 243, 252);
         doc.roundedRect(192, y - 5, 95, 22, 3, 3, 'F');
@@ -2160,7 +2135,7 @@
 
         doc.setFontSize(8);
         doc.setTextColor(70, 83, 112);
-        doc.text('Prepared with WMC Roster Helper on ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 10, 203);
+        doc.text('Prepared with Church Scheduling System on ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), 10, 203);
         return doc;
       }
 
@@ -2193,6 +2168,10 @@
         pdfStatus: '',
         memberFormName: '',
         memberFormRoles: [],
+        memberFormServices: [0, 1],
+        memberFormStage: '',
+        memberFormGifts: '',
+        memberFormInterests: '',
         memberFormError: '',
         awayFormMemberId: '',
         awayFormFrom: state.month + '-01',
@@ -2256,7 +2235,7 @@
                 '<input id="month-picker" class="input" type="month" value="' + escapeHtml(state.month) + '" />' +
               '</div>' +
               '<div class="field">' +
-                '<label for="cap-input">Most duties per person a month</label>' +
+                '<label for="cap-input">Max duties per person each month</label>' +
                 '<input id="cap-input" class="input" type="number" min="1" max="8" value="' + escapeHtml(state.cap) + '" />' +
               '</div>' +
               '<div>' +
@@ -2267,6 +2246,11 @@
             '</div>' +
           '</section>';
 
+        var noMembersNote = state.members.length === 0
+          ? '<div class="notice-bar" role="status">No members yet. Add members on the <a href="#members">Members</a> page, then generate the roster.</div>'
+          : '';
+        controlsHtml = noMembersNote + controlsHtml;
+
         if (!activeRoster) {
           return (
             controlsHtml +
@@ -2274,7 +2258,7 @@
               renderTowerWatermarkSvg(false) +
               '<h2 style="font-size:1.35rem;">No roster for ' + escapeHtml(formatMonthTitle(state.month)) + ' yet</h2>' +
               '<p style="color: var(--text-muted); max-width: 38ch;">' +
-                'Tap Generate roster to fill every Sunday service fairly while respecting away dates and monthly limits.' +
+                'Generate the roster to fill every Sunday service fairly. Absence dates and monthly limits are respected.' +
               '</p>' +
               '<button type="button" id="empty-generate-btn" class="btn btn-primary btn-generate">' +
                 'Generate ' + escapeHtml(formatMonthTitle(state.month)) + ' roster' +
@@ -2440,7 +2424,7 @@
           '<section class="panel" aria-labelledby="workload-heading">' +
             '<h2 id="workload-heading" class="panel-title">Who is serving how often</h2>' +
             '<p class="panel-sub">Monthly limit is set to ' + state.cap + ' ' + (state.cap === 1 ? 'duty' : 'duties') + '.</p>' +
-            '<div class="workload-list">' + workloadRows + '</div>' +
+            (workloadRows ? '<div class="workload-list">' + workloadRows + '</div>' : '<p class="empty-note">No members yet.</p>') +
           '</section>';
 
         // WhatsApp panel
@@ -2475,7 +2459,6 @@
             previewHtml +
             '<div class="pdf-actions">' +
               '<button type="button" id="download-pdf-btn" class="btn btn-primary">Download PDF</button>' +
-              '<button type="button" id="copy-wa-btn" class="btn btn-secondary btn-sm">Copy as text</button>' +
               (ui.pdfStatus ? '<span class="pdf-status" role="status">' + escapeHtml(ui.pdfStatus) + '</span>' : '') +
               (ui.copyStatus ? '<span class="pdf-status" role="status">' + escapeHtml(ui.copyStatus) + '</span>' : '') +
             '</div>' +
@@ -2502,24 +2485,58 @@
           );
         }).join('');
 
+        var stageOptions = function (selected) {
+          return '<option value="">Not set</option>' + STAGES.map(function (st) {
+            return '<option value="' + escapeHtml(st) + '"' + (selected === st ? ' selected' : '') + '>' + escapeHtml(st) + '</option>';
+          }).join('');
+        };
+        var serviceChips = function (services, attr, memberId) {
+          return SERVICES.map(function (label, sIdx) {
+            var on = !services || services.length === 0 || services.indexOf(sIdx) !== -1;
+            return '<button type="button" class="role-chip" ' + attr + '="' + sIdx + '"' + (memberId ? ' data-member-id="' + escapeHtml(memberId) + '"' : '') + ' aria-pressed="' + on + '">' +
+              '<span>' + (sIdx === 0 ? 'Morning, ' : 'Evening, ') + escapeHtml(label) + '</span></button>';
+          }).join('');
+        };
+
         var formHtml =
           '<section class="panel" aria-labelledby="add-member-heading">' +
-            '<h2 id="add-member-heading" class="panel-title">Add a member</h2>' +
-            '<form id="add-member-form" style="display:flex;flex-direction:column;gap:14px;margin-top:12px;">' +
-              '<div class="field">' +
-                '<label for="member-name-input">Full name</label>' +
-                '<input id="member-name-input" class="input" type="text" required placeholder="e.g. Joseph Wong" value="' + escapeHtml(ui.memberFormName) + '" />' +
+            '<h2 id="add-member-heading" class="panel-title">Add Member</h2>' +
+            '<form id="add-member-form" class="member-form">' +
+              '<div class="form-row">' +
+                '<div class="field">' +
+                  '<label for="member-name-input">Full name</label>' +
+                  '<input id="member-name-input" class="input" type="text" placeholder="e.g. Joseph Wong" value="' + escapeHtml(ui.memberFormName) + '" />' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label for="member-stage-input">Stage of life</label>' +
+                  '<select id="member-stage-input" class="input">' + stageOptions(ui.memberFormStage) + '</select>' +
+                '</div>' +
               '</div>' +
               '<div class="field">' +
-                '<label>Roles they can serve in</label>' +
+                '<label>Serving roles</label>' +
                 '<div class="role-chips">' + roleChipsForm + '</div>' +
               '</div>' +
+              '<div class="field">' +
+                '<label>Usually available for</label>' +
+                '<div class="role-chips">' + serviceChips(ui.memberFormServices, 'data-add-service') + '</div>' +
+              '</div>' +
+              '<div class="form-row">' +
+                '<div class="field">' +
+                  '<label for="member-gifts-input">Gifts and skills (optional)</label>' +
+                  '<input id="member-gifts-input" class="input" type="text" placeholder="e.g. Piano, public reading" value="' + escapeHtml(ui.memberFormGifts) + '" />' +
+                '</div>' +
+                '<div class="field">' +
+                  '<label for="member-interests-input">Interests (optional)</label>' +
+                  '<input id="member-interests-input" class="input" type="text" placeholder="e.g. Welcoming newcomers" value="' + escapeHtml(ui.memberFormInterests) + '" />' +
+                '</div>' +
+              '</div>' +
               '<div>' +
-                '<button type="submit" class="btn btn-primary">Add member</button>' +
+                '<button type="submit" class="btn btn-primary">Add Member</button>' +
               '</div>' +
               (ui.memberFormError ? '<div class="form-error" role="alert">' + escapeHtml(ui.memberFormError) + '</div>' : '') +
             '</form>' +
           '</section>';
+
 
         var sorted = state.members.slice().sort(function (a, b) {
           return a.name.localeCompare(b.name);
@@ -2531,7 +2548,12 @@
           var tags = ROLES.filter(function (role) { return m.roles.indexOf(role.id) !== -1; }).map(function (role) {
             return '<span class="role-tag">' + renderRoleIcon(role.icon) + '<span>' + escapeHtml(role.name) + '</span></span>';
           }).join('') || '<span class="role-tag role-tag--none">No roles ticked yet</span>';
+          var infoTags = '';
+          if (m.stage) infoTags += '<span class="role-tag">' + escapeHtml(m.stage) + '</span>';
+          if (serviceLabel(m)) infoTags += '<span class="role-tag">' + serviceLabel(m) + '</span>';
+          tags = infoTags + tags;
           if (m.onBreak) tags = '<span class="break-tag">Taking a break</span>' + tags;
+          var extraLine = [m.gifts ? 'Gifts: ' + m.gifts : '', m.interests ? 'Interests: ' + m.interests : ''].filter(Boolean).join('   |   ');
           var chips = ROLES.map(function (role) {
             var active = m.roles.indexOf(role.id) !== -1;
             return (
@@ -2547,7 +2569,7 @@
               '<div class="member-top">' +
                 '<span class="member-name">' + escapeHtml(m.name) + '</span>' +
                 '<div class="member-actions">' +
-                  '<button type="button" class="btn btn-sm btn-secondary" data-edit-roles="' + escapeHtml(m.id) + '" aria-expanded="' + isEditing + '">' + (isEditing ? 'Done' : 'Edit roles') + '</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" data-edit-roles="' + escapeHtml(m.id) + '" aria-expanded="' + isEditing + '">' + (isEditing ? 'Done' : 'Edit') + '</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-toggle-break="' + escapeHtml(m.id) + '" aria-pressed="' + !!m.onBreak + '">' + (m.onBreak ? 'Back from break' : 'Taking a break') + '</button>' +
                   '<button type="button" class="btn btn-sm ' + (isConfirming ? 'btn-warn-solid' : 'btn-quiet') + '" data-delete-member="' + escapeHtml(m.id) + '">' +
                     (isConfirming ? 'Tap again to delete' : 'Delete') +
@@ -2555,8 +2577,21 @@
                 '</div>' +
               '</div>' +
               (isEditing
-                ? '<p class="panel-sub" style="margin:0;">Tap a role to turn it on or off.</p><div class="role-chips">' + chips + '</div>'
-                : '<div class="role-tags">' + tags + '</div>') +
+                ? '<div class="member-edit">' +
+                    '<div class="form-row">' +
+                      '<div class="field"><label for="edit-name-' + escapeHtml(m.id) + '">Full name</label><input id="edit-name-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="name" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.name) + '" /></div>' +
+                      '<div class="field"><label for="edit-stage-' + escapeHtml(m.id) + '">Stage of life</label><select id="edit-stage-' + escapeHtml(m.id) + '" class="input" data-edit-field="stage" data-member-id="' + escapeHtml(m.id) + '">' + stageOptions(m.stage) + '</select></div>' +
+                    '</div>' +
+                    '<div class="field"><label>Serving roles</label><div class="role-chips">' + chips + '</div></div>' +
+                    '<div class="field"><label>Usually available for</label><div class="role-chips">' + serviceChips(m.services, 'data-toggle-service', m.id) + '</div></div>' +
+                    '<div class="form-row">' +
+                      '<div class="field"><label for="edit-gifts-' + escapeHtml(m.id) + '">Gifts and skills</label><input id="edit-gifts-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="gifts" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.gifts || '') + '" /></div>' +
+                      '<div class="field"><label for="edit-interests-' + escapeHtml(m.id) + '">Interests</label><input id="edit-interests-' + escapeHtml(m.id) + '" class="input" type="text" data-edit-field="interests" data-member-id="' + escapeHtml(m.id) + '" value="' + escapeHtml(m.interests || '') + '" /></div>' +
+                    '</div>' +
+                    '<p class="panel-sub" style="margin:0;">Changes save automatically.</p>' +
+                  '</div>'
+                : '<div class="role-tags">' + tags + '</div>' + (extraLine ? '<p class="member-extra">' + escapeHtml(extraLine) + '</p>' : '')) +
+
             '</article>'
           );
         }).join('');
@@ -2581,7 +2616,7 @@
           '<section class="panel" aria-labelledby="pairs-heading">' +
             '<h2 id="pairs-heading" class="panel-title">Special arrangements</h2>' +
             '<p class="panel-sub">Couples who should serve on the same Sunday, or members who should not serve on the same Sunday.</p>' +
-            '<form id="add-pair-form" class="pair-form">' +
+            (state.members.length < 2 ? '<p class="empty-note">Add at least two members first.</p>' : '<form id="add-pair-form" class="pair-form">' +
               '<div class="field"><label for="pair-a-select">Member</label><select id="pair-a-select" class="input">' + pairOptions(ui.pairA) + '</select></div>' +
               '<div class="field"><label for="pair-b-select">And member</label><select id="pair-b-select" class="input">' + pairOptions(ui.pairB) + '</select></div>' +
               '<div class="field"><label for="pair-type-select">Arrangement</label><select id="pair-type-select" class="input">' +
@@ -2589,24 +2624,26 @@
                 '<option value="apart"' + (ui.pairType === 'apart' ? ' selected' : '') + '>Keep apart</option>' +
               '</select></div>' +
               '<button type="submit" class="btn btn-primary">Add arrangement</button>' +
-            '</form>' +
+            '</form>') +
             (ui.pairError ? '<div class="form-error" role="alert" style="margin-top:10px;">' + escapeHtml(ui.pairError) + '</div>' : '') +
-            '<div class="pair-list">' + (pairRows || '<p class="panel-sub" style="margin:0;">No arrangements yet.</p>') + '</div>' +
+            (state.members.length < 2 ? '' : '<div class="pair-list">' + (pairRows || '<p class="empty-note">No special arrangements. Add one only if two members must serve together or apart.</p>') + '</div>') +
           '</section>';
 
         return (
           formHtml +
-          pairsHtml +
           '<section class="panel" aria-labelledby="members-list-heading">' +
             '<h2 id="members-list-heading" class="panel-title">Church volunteers (' + state.members.length + ')</h2>' +
-            '<p class="panel-sub">Tap Edit roles to change what someone can serve in.</p>' +
-            '<div class="field member-search">' +
-              '<label for="member-search-input">Find a member</label>' +
-              '<input id="member-search-input" class="input" type="search" autocomplete="off" placeholder="Type a name, e.g. Grace" value="' + escapeHtml(ui.memberSearch) + '" />' +
-            '</div>' +
-            '<div class="member-list">' + listHtml + '</div>' +
-            '<p class="member-empty-search" id="member-empty-search"' + (sorted.some(function (m) { return !ui.memberSearch || m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) !== -1; }) ? ' hidden' : '') + '>No member matches that name.</p>' +
-          '</section>'
+            (state.members.length ? '<p class="panel-sub">Tap Edit to change a member\'s details.</p>' : '') +
+            (state.members.length === 0
+              ? '<p class="empty-note">No members yet. Use Add Member above to get started.</p>'
+              : '<div class="field member-search">' +
+                  '<label for="member-search-input">Find a member</label>' +
+                  '<input id="member-search-input" class="input" type="search" autocomplete="off" placeholder="Type a name" value="' + escapeHtml(ui.memberSearch) + '" />' +
+                '</div>' +
+                '<div class="member-list">' + listHtml + '</div>') +
+            '<p class="member-empty-search" id="member-empty-search"' + (state.members.length === 0 || sorted.some(function (m) { return !ui.memberSearch || m.name.toLowerCase().indexOf(ui.memberSearch.toLowerCase()) !== -1; }) ? ' hidden' : '') + '>No member matches that name.</p>' +
+          '</section>' +
+          pairsHtml
         );
       }
 
@@ -2624,9 +2661,18 @@
           return '<option value="' + escapeHtml(m.id) + '"' + sel + '>' + escapeHtml(m.name) + '</option>';
         }).join('');
 
+        if (sortedMembers.length === 0) {
+          return (
+            '<section class="panel" aria-labelledby="add-away-heading">' +
+              '<h2 id="add-away-heading" class="panel-title">Record absence dates</h2>' +
+              '<p class="empty-note">No members yet. Add members on the <a href="#members">Members</a> page first, then record their absence dates here.</p>' +
+            '</section>'
+          );
+        }
+
         var formHtml =
           '<section class="panel" aria-labelledby="add-away-heading">' +
-            '<h2 id="add-away-heading" class="panel-title">Record away dates</h2>' +
+            '<h2 id="add-away-heading" class="panel-title">Record absence dates</h2>' +
             '<form id="add-away-form" style="margin-top:12px;display:flex;flex-direction:column;gap:12px;">' +
               '<div class="away-form-grid">' +
                 '<div class="field">' +
@@ -2645,7 +2691,7 @@
                   '<label for="away-note-input">Reason (optional)</label>' +
                   '<input id="away-note-input" class="input" type="text" placeholder="e.g. Work trip" value="' + escapeHtml(ui.awayFormNote) + '" />' +
                 '</div>' +
-                '<button type="submit" class="btn btn-primary">Add away dates</button>' +
+                '<button type="submit" class="btn btn-primary">Add absence dates</button>' +
               '</div>' +
               (ui.awayFormError ? '<div class="form-error" role="alert">' + escapeHtml(ui.awayFormError) + '</div>' : '') +
             '</form>' +
@@ -2659,7 +2705,7 @@
         });
 
         var awayItemsHtml = sortedAway.length === 0
-          ? '<p style="color:var(--text-muted);">No away dates recorded yet.</p>'
+          ? '<p class="empty-note">No absence dates yet. When a member tells you they can\'t serve, add the dates above.</p>'
           : sortedAway.map(function (a) {
               var m = getMemberById(a.memberId);
               var name = m ? m.name : 'Removed member';
@@ -2683,8 +2729,8 @@
         return (
           formHtml +
           '<section class="panel" aria-labelledby="away-list-heading">' +
-            '<h2 id="away-list-heading" class="panel-title">Scheduled away dates (' + sortedAway.length + ')</h2>' +
-            '<p class="panel-sub">Volunteers marked away will not be auto-assigned within these dates.</p>' +
+            '<h2 id="away-list-heading" class="panel-title">Absence dates (' + sortedAway.length + ')</h2>' +
+            '<p class="panel-sub">Members are not scheduled on their absence dates.</p>' +
             '<div class="away-list">' + awayItemsHtml + '</div>' +
           '</section>'
         );
@@ -2739,7 +2785,7 @@
             : '';
 
           var markAwayBtn = currentMember
-            ? '<button type="button" id="modal-mark-away-btn" class="btn btn-warn btn-sm">Mark away this Sunday</button>'
+            ? '<button type="button" id="modal-mark-away-btn" class="btn btn-warn btn-sm">Mark absent this Sunday</button>'
             : '';
 
           currentHtml =
@@ -2770,7 +2816,10 @@
           var sunCount = sundayCounts[m.id] || 0;
 
           if (isMemberAwayOnDate(m.id, info.date)) {
-            issues.push('Away');
+            issues.push('Absent');
+          }
+          if (!servesAt(m, info.serviceIndex)) {
+            issues.push(m.services[0] === 0 ? 'Morning only' : 'Evening only');
           }
           if (count >= state.cap) {
             issues.push('At the limit');
@@ -2866,7 +2915,7 @@
             ui.confirmReset = false;
             btn.textContent = 'Reset sample data';
             btn.className = 'btn btn-secondary btn-sm';
-            state = createSampleState();
+            state = createEmptyState();
             ui.justGenerated = false;
             ui.copyStatus = '';
             ui.copyFallbackText = '';
@@ -2901,7 +2950,7 @@
             render();
             return;
           }
-          var fname = 'WMC-Roster-' + state.roster.month + '.pdf';
+          var fname = 'Church-Roster-' + state.roster.month + '.pdf';
           getDownloads().then(function (dl) {
             if (dl) {
               return dl.save({ filename: fname, data: doc.output('blob') }).then(function () {
@@ -2963,7 +3012,7 @@
               memberId: personId,
               from: info.date,
               to: info.date,
-              note: 'Marked away on roster'
+              note: 'Marked absent on roster'
             });
           }
 
@@ -3014,6 +3063,36 @@
           if (idx === -1) ui.memberFormRoles.push(rId);
           else ui.memberFormRoles.splice(idx, 1);
           render();
+          return;
+        }
+
+        // Members: Add form service availability chips
+        var addSvcBtn = target.closest('[data-add-service]');
+        if (addSvcBtn) {
+          var sv = Number(addSvcBtn.getAttribute('data-add-service'));
+          var list = ui.memberFormServices.slice();
+          var at = list.indexOf(sv);
+          if (at === -1) list.push(sv);
+          else if (list.length > 1) list.splice(at, 1);
+          ui.memberFormServices = list.sort();
+          render();
+          return;
+        }
+
+        // Members: Existing member service availability chips
+        var editSvcBtn = target.closest('[data-toggle-service]');
+        if (editSvcBtn) {
+          var em = getMemberById(editSvcBtn.getAttribute('data-member-id'));
+          if (em) {
+            var sv2 = Number(editSvcBtn.getAttribute('data-toggle-service'));
+            var cur = (em.services && em.services.length ? em.services : [0, 1]).slice();
+            var at2 = cur.indexOf(sv2);
+            if (at2 === -1) cur.push(sv2);
+            else if (cur.length > 1) cur.splice(at2, 1);
+            em.services = cur.sort();
+            saveState();
+            render();
+          }
           return;
         }
 
@@ -3144,6 +3223,14 @@
           ui.awayFormFrom = target.value;
         } else if (target.id === 'away-to-input') {
           ui.awayFormTo = target.value;
+        } else if (target.id === 'member-stage-input') {
+          ui.memberFormStage = target.value;
+        } else if (target.getAttribute && target.getAttribute('data-edit-field') === 'stage') {
+          var sm = getMemberById(target.getAttribute('data-member-id'));
+          if (sm) {
+            sm.stage = target.value;
+            saveState();
+          }
         } else if (target.id === 'pair-a-select') {
           ui.pairA = target.value;
         } else if (target.id === 'pair-b-select') {
@@ -3158,6 +3245,21 @@
         if (target.id === 'member-name-input') {
           ui.memberFormName = target.value;
           ui.memberFormError = '';
+        } else if (target.id === 'member-gifts-input') {
+          ui.memberFormGifts = target.value;
+        } else if (target.id === 'member-interests-input') {
+          ui.memberFormInterests = target.value;
+        } else if (target.getAttribute && target.getAttribute('data-edit-field') && target.tagName === 'INPUT') {
+          var im = getMemberById(target.getAttribute('data-member-id'));
+          var field = target.getAttribute('data-edit-field');
+          if (im) {
+            if (field === 'name') {
+              if (target.value.trim()) im.name = target.value.trim();
+            } else {
+              im[field] = target.value;
+            }
+            saveState();
+          }
         } else if (target.id === 'away-note-input') {
           ui.awayFormNote = target.value;
         } else if (target.id === 'member-search-input') {
@@ -3184,13 +3286,31 @@
             render();
             return;
           }
+          if (state.members.some(function (m) { return m.name.toLowerCase() === name.toLowerCase(); })) {
+            ui.memberFormError = name + ' is already in the member list.';
+            render();
+            return;
+          }
+          if (ui.memberFormRoles.length === 0) {
+            ui.memberFormError = 'Please choose at least one serving role.';
+            render();
+            return;
+          }
           state.members.push({
             id: 'm' + Date.now() + Math.random().toString(36).slice(2, 6),
             name: name,
-            roles: ui.memberFormRoles.slice()
+            roles: ui.memberFormRoles.slice(),
+            services: ui.memberFormServices.slice(),
+            stage: ui.memberFormStage,
+            gifts: (ui.memberFormGifts || '').trim(),
+            interests: (ui.memberFormInterests || '').trim()
           });
           ui.memberFormName = '';
           ui.memberFormRoles = [];
+          ui.memberFormServices = [0, 1];
+          ui.memberFormStage = '';
+          ui.memberFormGifts = '';
+          ui.memberFormInterests = '';
           ui.memberFormError = '';
           saveState();
           render();

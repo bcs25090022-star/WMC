@@ -1,6 +1,8 @@
 {
-  "name": "WMC Church Helper",
-  "description": "Weekly worship roster and volunteer availability planner for a Methodist church in Sibu, Malaysia.",
+  "name": "Church Scheduling System",
+  "description": "Church scheduling system for Wesley Methodist Church Sibu: members, serving roles, absence dates and weekly worship rosters.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
