@@ -2487,7 +2487,7 @@
         if (hash === 'members' || hash === 'availability' || hash === 'roster' || hash === 'profile') {
           return hash;
         }
-        if (hash === 'coordinators' && auth.user && auth.user.isAdmin) {
+        if (hash === 'coordinators' && auth.user) {
           return hash;
         }
         return 'roster';
@@ -3226,7 +3226,7 @@
       // The real MVP keeps accounts in an online database with proper password hashing.
       // Here everything lives in this browser so testers can try the screens. Not secure: demo only.
       var ACCOUNTS_KEY = 'church-scheduling-accounts-v1';
-      var DEMO_ADMIN_EMAIL = 'admin@demo.church';
+      var DEMO_ADMIN_EMAIL = 'tian@demo.church';
       var DEMO_ADMIN_PASSWORD = 'demo1234';
       var DEMO_ADMIN_NAME = 'Miss Tian';
 
@@ -3383,7 +3383,7 @@
         }
 
         if (path === '/api/coordinators' && method === 'GET') {
-          var g3 = activeGuard({ admin: true }); if (g3) return g3;
+          var g3 = activeGuard(); if (g3) return g3;
           var order = { pending: 0, active: 1, disabled: 2 };
           var list = db.users.slice().sort(function (a, b) { return (order[a.status] - order[b.status]) || a.fullName.localeCompare(b.fullName); });
           return reply(200, { coordinators: list.map(publicUser) });
@@ -3535,11 +3535,8 @@
       }
 
       function updateNavForUser() {
-        var isAdmin = !!(auth.user && auth.user.isAdmin);
         var navCoord = document.getElementById('nav-coordinators');
-        if (navCoord) navCoord.hidden = !isAdmin;
-        var resetBtn = document.getElementById('reset-sample-btn');
-        if (resetBtn) resetBtn.style.display = isAdmin ? '' : 'none';
+        if (navCoord) navCoord.hidden = !auth.user;
       }
 
       function enterApp() {
@@ -3766,7 +3763,6 @@
           '<section class="panel" aria-labelledby="profile-heading">' +
             '<h2 id="profile-heading" class="panel-title">My profile</h2>' +
             '<div class="profile-facts">' +
-              '<span>Account: <strong>' + (u.isAdmin ? 'Admin' : 'Coordinator') + '</strong></span>' +
               '<span>Joined ' + escapeHtml(fmtDay(u.createdAt)) + '</span>' +
               (u.lastLoginAt ? '<span>Last login ' + escapeHtml(fmtWhen(u.lastLoginAt)) + '</span>' : '') +
             '</div>' +
@@ -3862,12 +3858,11 @@
       function loadAdminData() {
         if (auth.loadingAdmin) return;
         auth.loadingAdmin = true;
-        Promise.all([api('GET', '/api/coordinators'), api('GET', '/api/activity')]).then(function (rs) {
+        Promise.all([api('GET', '/api/coordinators')]).then(function (rs) {
           auth.loadingAdmin = false;
           if (rs[0].status === 401) { authLost(); return; }
-          if (!rs[0].ok) { auth.adminMsg = { text: 'Only admins can see this page.', ok: false }; auth.coordinators = []; auth.activity = []; render(); return; }
+          if (!rs[0].ok) { auth.adminMsg = { text: 'Could not load the coordinator list.', ok: false }; auth.coordinators = []; render(); return; }
           auth.coordinators = rs[0].body.coordinators || [];
-          auth.activity = rs[1].ok ? (rs[1].body.activity || []) : [];
           if (ui.route === 'coordinators') render();
         }).catch(function () {
           auth.loadingAdmin = false;
@@ -3912,41 +3907,21 @@
           loadAdminData();
           return '<div class="empty-note">Loading coordinators…</div>';
         }
-        var pending = auth.coordinators.filter(function (c) { return c.status === 'pending'; });
-        var others = auth.coordinators.filter(function (c) { return c.status !== 'pending'; });
-        var html = '';
-        if (auth.tempPw) {
-          html += '<section class="panel" aria-labelledby="temp-heading">' +
-            '<h2 id="temp-heading" class="panel-title">Temporary password for ' + escapeHtml(auth.tempPw.name) + '</h2>' +
-            '<div class="temp-pw">' + escapeHtml(auth.tempPw.pw) + '</div>' +
-            '<p class="panel-sub" style="margin-top:8px;">Send it to them on WhatsApp. They will choose their own password when they log in. This is shown only once.</p>' +
-            '<button type="button" class="btn btn-secondary btn-sm" id="temp-done-btn">Done</button>' +
-          '</section>';
-        }
-        if (auth.adminMsg) html += msgHtml(auth.adminMsg.text, auth.adminMsg.ok);
-        if (pending.length) html += '<section class="panel" aria-labelledby="pending-heading">' +
-          '<h2 id="pending-heading" class="panel-title">Waiting for approval (' + pending.length + ')</h2>' +
-          (pending.length
-            ? '<p class="panel-sub">Only approve people you know are helping plan the roster.</p><div class="coord-list">' + pending.map(coordCard).join('') + '</div>'
-            : '<p class="panel-sub" style="margin:0;">No one is waiting. New sign-ups will show here.</p>') +
+        var list = auth.coordinators.filter(function (c) { return c.status !== 'disabled'; });
+        var cards = list.map(function (c) {
+          var me = auth.user && c.id === auth.user.id;
+          return '<div class="coord-card">' +
+            '<div class="coord-name">' + escapeHtml(c.fullName) + (me ? ' (you)' : '') + '</div>' +
+            '<div class="coord-meta">' + escapeHtml(c.churchRole) + ' · ' + escapeHtml(servicesText(c.services)) + '</div>' +
+            '<div class="coord-meta">' + escapeHtml(c.email) + (c.phone && c.phone !== '-' ? ' · ' + escapeHtml(c.phone) : '') + '</div>' +
+          '</div>';
+        }).join('');
+        return '<section class="panel" aria-labelledby="coord-heading">' +
+          '<h2 id="coord-heading" class="panel-title">Coordinators (' + list.length + ')</h2>' +
+          '<p class="panel-sub">People who help plan the roster.</p>' +
+          (auth.adminMsg ? msgHtml(auth.adminMsg.text, auth.adminMsg.ok) : '') +
+          '<div class="coord-list">' + cards + '</div>' +
         '</section>';
-        html += '<section class="panel" aria-labelledby="coord-heading">' +
-          '<h2 id="coord-heading" class="panel-title">Coordinators (' + others.length + ')</h2>' +
-          '<p class="panel-sub">People who can log in and change the roster.</p>' +
-          '<div class="coord-list">' + others.map(coordCard).join('') + '</div>' +
-        '</section>';
-        var acts = (auth.activity || []).slice(0, 20);
-        html += '<section class="panel" aria-labelledby="activity-heading">' +
-          '<h2 id="activity-heading" class="panel-title">Recent activity</h2>' +
-          (acts.length
-            ? '<ul class="activity-list">' + acts.map(function (a) {
-                return '<li>' + escapeHtml(a.by || 'Someone') + ' ' + escapeHtml(ACTION_WORDS[a.action] || a.action) +
-                  (a.detail && ['approve', 'disable', 'enable', 'make_admin', 'remove_admin', 'reset_pw'].indexOf(a.action) > -1 ? ' ' + escapeHtml(a.detail) : '') +
-                  '<span class="activity-when">' + escapeHtml(fmtWhen(a.at)) + '</span></li>';
-              }).join('') + '</ul>'
-            : '<p class="panel-sub" style="margin:0;">Nothing yet.</p>') +
-        '</section>';
-        return html;
       }
 
       function runCoordAction(btn) {
