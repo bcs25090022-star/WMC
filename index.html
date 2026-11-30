@@ -1658,6 +1658,37 @@
       font-family: ui-monospace, Menlo, Consolas, monospace;
       font-weight: 700;
     }
+
+    .summary-simple {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .sum-head { font-size: 1.05rem; color: var(--text); }
+    .sum-big { font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-right: 4px; }
+    .sum-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+    .sum-bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+    .sum-todo {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sum-todo li {
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 0.95rem;
+    }
   </style>
 </head>
 <body>
@@ -2574,14 +2605,25 @@
           if (c === 0) notServingCount += 1;
         });
 
+        // Simple roster summary: one headline, a progress bar, and only the to-dos that apply.
+        var totalSlots = allKeys.length;
+        var pct = totalSlots ? Math.round(filledCount / totalSlots * 100) : 0;
+        var overCapCount = state.members.filter(function (m) { return (dutyCounts[m.id] || 0) > state.cap; }).length;
+        var todo = [];
+        if (emptyCount > 0) {
+          todo.push('<li><strong>' + emptyCount + (emptyCount === 1 ? ' role still needs a person.' : ' roles still need a person.') + '</strong> Tap a box that says "Needs someone" to choose one.</li>');
+        }
+        if (needLookCount > 0) {
+          todo.push('<li><strong>' + needLookCount + (needLookCount === 1 ? ' role to check.' : ' roles to check.') + '</strong> Look for "! Check": the person may be away or already serving that Sunday.</li>');
+        }
+        if (overCapCount > 0) {
+          todo.push('<li><strong>' + overCapCount + (overCapCount === 1 ? ' person has' : ' people have') + ' more than ' + state.cap + ' duties this month.</strong> Swap some of their roles to someone else.</li>');
+        }
         var summaryHtml =
-          '<section class="summary-strip" aria-label="Roster summary">' +
-            '<span class="summary-item" title="Roles that already have a person, out of all roles this month">Filled: <span class="summary-num">' + filledCount + ' of ' + allKeys.length + '</span> roles</span>' +
-            '<span class="summary-item ' + (emptyCount > 0 ? 'summary-flag' : '') + '" title="Roles with nobody assigned yet">Still need someone: <span class="summary-num">' + emptyCount + '</span></span>' +
-            '<span class="summary-item ' + (needLookCount > 0 ? 'summary-flag' : '') + '" title="Roles where the person breaks a rule, e.g. absent or serving twice that Sunday">Problems to fix: <span class="summary-num">' + needLookCount + '</span></span>' +
-            '<span class="summary-item ' + (maxDuties > state.cap ? 'summary-flag' : '') + '" title="The highest number of duties any one member has this month">Busiest person: <span class="summary-num">' + maxDuties + '</span> ' + (maxDuties === 1 ? 'duty' : 'duties') + '</span>' +
-            '<span class="summary-item" title="Members with no duty this month, for example paused or absent members">Not on the roster: <span class="summary-num">' + notServingCount + '</span> ' + (notServingCount === 1 ? 'member' : 'members') + '</span>' +
-            (emptyCount > 0 ? '<span class="summary-hint">Tap any amber "Needs someone" role below to choose a person. Fewer members than roles leaves some empty.</span>' : '') +
+          '<section class="summary-strip summary-simple" aria-label="Roster summary">' +
+            '<div class="sum-head"><span class="sum-big">' + filledCount + ' of ' + totalSlots + '</span> roles filled this month</div>' +
+            '<div class="sum-bar" role="progressbar" aria-label="Roles filled" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>' +
+            (todo.length ? '<ul class="sum-todo">' + todo.join('') + '</ul>' : '') +
           '</section>';
 
         var celebrationHtml = '';
@@ -3186,6 +3228,7 @@
       var ACCOUNTS_KEY = 'church-scheduling-accounts-v1';
       var DEMO_ADMIN_EMAIL = 'admin@demo.church';
       var DEMO_ADMIN_PASSWORD = 'demo1234';
+      var DEMO_ADMIN_NAME = 'Miss Tian';
 
       function demoHash(text) {
         var h = 5381;
@@ -3203,11 +3246,11 @@
           users: [
             { id: 1, email: DEMO_ADMIN_EMAIL, fullName: 'Miss Tian', phone: '012-345 6789', churchRole: 'Church helper', services: [0, 1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: true, mustChangePassword: false, createdAt: ago(30), lastLoginAt: ago(1) },
             { id: 2, email: 'daniel@demo.church', fullName: 'Daniel Wong', phone: '013-222 3344', churchRole: 'Ministry coordinator', services: [0], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: false, mustChangePassword: false, createdAt: ago(20), lastLoginAt: ago(3) },
-            { id: 3, email: 'grace@demo.church', fullName: 'Grace Ting', phone: '016-555 7788', churchRole: 'Church helper', services: [1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'pending', isAdmin: false, mustChangePassword: false, createdAt: ago(0.2), lastLoginAt: null }
+            { id: 3, email: 'grace@demo.church', fullName: 'Grace Ting', phone: '016-555 7788', churchRole: 'Church helper', services: [1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: false, mustChangePassword: false, createdAt: ago(5), lastLoginAt: ago(2) }
           ],
           activity: [
-            { id: 3, by: 'Grace Ting', action: 'signup', detail: 'Waiting for approval', at: ago(0.2) },
-            { id: 2, by: 'Miss Tian', action: 'approve', detail: 'Daniel Wong', at: ago(19) },
+            { id: 3, by: 'Grace Ting', action: 'signup', detail: null, at: ago(5) },
+            { id: 2, by: 'Daniel Wong', action: 'signup', detail: null, at: ago(20) },
             { id: 1, by: 'Miss Tian', action: 'signup', detail: 'First account, made Admin', at: ago(30) }
           ]
         };
@@ -3218,7 +3261,10 @@
           var raw = window.localStorage.getItem(ACCOUNTS_KEY);
           if (raw) {
             var parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.users)) return parsed;
+            if (parsed && Array.isArray(parsed.users)) {
+              parsed.users.forEach(function (u) { if (u.status === 'pending') u.status = 'active'; });
+              return parsed;
+            }
           }
         } catch (err) { /* ignore */ }
         var fresh = seedAccounts();
@@ -3270,14 +3316,14 @@
           if (!clean(body.fullName, 80)) return reply(400, { message: 'Please type your full name.' });
           if (email.indexOf('@') < 1) return reply(400, { message: 'Please type a valid email address.' });
           if (!clean(body.phone, 20)) return reply(400, { message: 'Please type your phone number.' });
-          if (ROLES.indexOf(body.churchRole) < 0) return reply(400, { message: 'Please choose your role in church.' });
+          if (!clean(body.churchRole, 40)) return reply(400, { message: 'Please type your role in church.' });
           if (!body.password || body.password.length < 8) return reply(400, { message: 'Password must be at least 8 characters.' });
           if (db.users.some(function (u) { return u.email === email; })) return reply(409, { message: 'An account with this email already exists. Log in instead.' });
           var first = db.users.length === 0;
-          var nu = { id: db.nextId++, email: email, fullName: clean(body.fullName, 80), phone: clean(body.phone, 20), churchRole: body.churchRole, services: services(body.services), pw: demoHash(body.password), status: first ? 'active' : 'pending', isAdmin: first, mustChangePassword: false, createdAt: now, lastLoginAt: now };
+          var nu = { id: db.nextId++, email: email, fullName: clean(body.fullName, 80), phone: clean(body.phone, 20), churchRole: clean(body.churchRole, 40), services: services(body.services), pw: demoHash(body.password), status: 'active', isAdmin: first, mustChangePassword: false, createdAt: now, lastLoginAt: now };
           db.users.push(nu);
           db.sessionUserId = nu.id;
-          logIt(nu.fullName, 'signup', first ? 'First account, made Admin' : 'Waiting for approval');
+          logIt(nu.fullName, 'signup', first ? 'First account, made Admin' : null);
           saveAccounts(db);
           return reply(201, { user: publicUser(nu) });
         }
@@ -3287,12 +3333,15 @@
           var cutoff = Date.now() - 15 * 60000;
           var fails = (db.fails[em] || []).filter(function (t) { return Date.parse(t) > cutoff; });
           if (fails.length >= 5) return reply(429, { message: 'Too many tries. Wait 15 minutes, then try again.' });
+          // Prototype: any full name, email and password logs in.
+          // A known email opens that account; a new email becomes an admin account.
+          if (!clean(body.fullName, 80) || em.indexOf('@') < 1 || !body.password) {
+            return reply(400, { message: 'Please type your full name, email and password.' });
+          }
           var u = db.users.filter(function (x) { return x.email === em; })[0];
-          if (!u || u.pw !== demoHash(body.password || '')) {
-            fails.push(now);
-            db.fails[em] = fails;
-            saveAccounts(db);
-            return reply(401, { message: 'Email or password is wrong.' });
+          if (!u) {
+            u = { id: db.nextId++, email: em, fullName: clean(body.fullName, 80), phone: '-', churchRole: 'Church helper', services: [0, 1], pw: demoHash(body.password), status: 'active', isAdmin: true, mustChangePassword: false, createdAt: now, lastLoginAt: null };
+            db.users.push(u);
           }
           if (u.status === 'disabled') return reply(403, { message: 'Your account is turned off. Ask an admin to turn it back on.' });
           delete db.fails[em];
@@ -3311,10 +3360,10 @@
 
         if (path === '/api/profile' && method === 'PUT') {
           var g1 = activeGuard(); if (g1) return g1;
-          if (!clean(body.fullName, 80) || !clean(body.phone, 20) || ROLES.indexOf(body.churchRole) < 0) return reply(400, { message: 'Name, phone and church role are needed.' });
+          if (!clean(body.fullName, 80) || !clean(body.phone, 20) || !clean(body.churchRole, 40)) return reply(400, { message: 'Name, phone and church role are needed.' });
           me.fullName = clean(body.fullName, 80);
           me.phone = clean(body.phone, 20);
-          me.churchRole = body.churchRole;
+          me.churchRole = clean(body.churchRole, 40);
           me.services = services(body.services);
           logIt(me.fullName, 'profile_edit');
           saveAccounts(db);
@@ -3388,7 +3437,6 @@
       }
 
       // ---- Coordinator accounts: log in, sign up, profile, coordinators (admin) ----
-      var ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
       var auth = {
         user: null,
         mode: 'login',        // login | signup | waiting | change | offline
@@ -3426,14 +3474,6 @@
       function servicesText(list) {
         if (!list || !list.length) return 'Not set';
         return list.map(function (i) { return SERVICES[i]; }).join(' and ');
-      }
-
-      function roleOptions(selected) {
-        var html = '<option value="">Choose one</option>';
-        ROLES.forEach(function (r) {
-          html += '<option value="' + escapeHtml(r) + '"' + (r === selected ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
-        });
-        return html;
       }
 
       function serviceChecks(prefix, list) {
@@ -3532,14 +3572,14 @@
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
               '<h2 id="auth-title" class="panel-title">Log in</h2>' +
-              '<p class="panel-sub">For church coordinators who plan the roster. Volunteers do not need an account.</p>' +
+              '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
               '<form id="login-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
-                '<div class="demo-box"><strong>Prototype demo.</strong> Log in as the church admin with <code>' + DEMO_ADMIN_EMAIL + '</code> and password <code>' + DEMO_ADMIN_PASSWORD + '</code>, or create your own account. Please do not use a real password here.</div>' +
+                '<div class="field"><label for="login-name">Full name</label><input id="login-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
                 '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
                 '<div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Logging in…' : 'Log in') + '</button>' +
-                '<p class="form-note">Forgot your password? Ask Miss Tian or another admin to reset it.</p>' +
+                '<p class="form-note" style="text-align:right;"><a href="#" class="link-btn" onclick="return false;">Forgot password?</a></p>' +
               '</form>' +
             '</section>' +
             '<p class="auth-switch">New coordinator?<button type="button" class="link-btn" data-auth-mode="signup">Create an account</button></p>';
@@ -3547,13 +3587,13 @@
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
               '<h2 id="auth-title" class="panel-title">Create a coordinator account</h2>' +
-              '<p class="panel-sub">An admin approves new accounts before they can see the roster. Prototype: this account is saved in this browser only, so do not use a real password.</p>' +
+              '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
               '<form id="signup-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
                 '<div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" class="input" autocomplete="email" maxlength="120" required></div>' +
                 '<div class="field"><label for="su-phone">Phone (WhatsApp)</label><input id="su-phone" name="phone" type="tel" class="input" autocomplete="tel" maxlength="20" placeholder="e.g. 012-345 6789" required></div>' +
-                '<div class="field"><label for="su-role">Your role in church</label><select id="su-role" name="churchRole" class="input" required>' + roleOptions('') + '</select></div>' +
+                '<div class="field"><label for="su-role">Your role in church</label><input id="su-role" name="churchRole" class="input" maxlength="40" placeholder="e.g. Church helper, Worship coordinator" required></div>' +
                 '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('su', [0, 1]) + '</div>' +
                 '<div class="field"><label for="su-password">Password</label><input id="su-password" name="password" type="password" class="input" autocomplete="new-password" minlength="8" required><span class="form-note">At least 8 characters.</span></div>' +
                 '<div class="field"><label for="su-password2">Type the password again</label><input id="su-password2" name="password2" type="password" class="input" autocomplete="new-password" required></div>' +
@@ -3569,7 +3609,6 @@
               msgHtml(auth.message, auth.messageOk) +
               '<p>Thanks, <strong>' + escapeHtml(auth.user ? auth.user.fullName : '') + '</strong>. Your account is made.</p>' +
               '<p>Before you can see the roster, an admin (such as Miss Tian) needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p>' +
-              '<div class="demo-box" style="margin-top:12px;"><strong>Prototype demo:</strong> tap Log out, log in as the admin (<code>' + DEMO_ADMIN_EMAIL + '</code>), approve yourself on the Coordinators page, then log back in.</div>' +
               '<div class="coord-actions" style="margin-top:14px;">' +
                 '<button type="button" class="btn btn-primary" id="auth-recheck-btn"' + busy + '>I have been approved</button>' +
                 '<button type="button" class="btn btn-secondary" id="logout-btn">Log out</button>' +
@@ -3608,11 +3647,12 @@
       }
 
       function submitLogin(form) {
+        var fullName = form.fullName.value.trim();
         var email = form.email.value.trim();
         var password = form.password.value;
-        if (!email || !password) { auth.message = 'Please type your email and password.'; auth.messageOk = false; renderAuth(); return; }
+        if (!fullName || !email || !password) { auth.message = 'Please type your full name, email and password.'; auth.messageOk = false; renderAuth(); return; }
         setAuthBusy(true);
-        api('POST', '/api/auth/login', { email: email, password: password }).then(function (r) {
+        api('POST', '/api/auth/login', { fullName: fullName, email: email, password: password }).then(function (r) {
           auth.busy = false;
           if (r.ok) {
             auth.user = r.body.user;
@@ -3625,6 +3665,8 @@
           renderAuth();
           var el = document.getElementById('login-email');
           if (el) el.value = email;
+          var nm = document.getElementById('login-name');
+          if (nm) nm.value = fullName;
         }).catch(function () {
           auth.busy = false;
           auth.message = 'Could not reach the app. Check your internet connection.';
@@ -3638,7 +3680,7 @@
           fullName: form.fullName.value.trim(),
           email: form.email.value.trim(),
           phone: form.phone.value.trim(),
-          churchRole: form.churchRole.value,
+          churchRole: form.churchRole.value.trim(),
           services: readServices(form, 'su'),
           password: form.password.value
         };
@@ -3646,7 +3688,7 @@
         if (!data.fullName) problem = 'Please type your full name.';
         else if (data.email.indexOf('@') < 1) problem = 'Please type a valid email address.';
         else if (!data.phone) problem = 'Please type your phone number.';
-        else if (!data.churchRole) problem = 'Please choose your role in church.';
+        else if (!data.churchRole) problem = 'Please type your role in church.';
         else if (data.password.length < 8) problem = 'Password must be at least 8 characters.';
         else if (data.password !== form.password2.value) problem = 'The two passwords are different. Please type them again.';
         var keep = function () {
@@ -3734,7 +3776,7 @@
                 '<div class="field"><label for="pf-name">Full name</label><input id="pf-name" name="fullName" class="input" maxlength="80" value="' + escapeHtml(u.fullName) + '" required></div>' +
                 '<div class="field"><label for="pf-email">Email (used to log in)</label><input id="pf-email" class="input" value="' + escapeHtml(u.email) + '" readonly></div>' +
                 '<div class="field"><label for="pf-phone">Phone (WhatsApp)</label><input id="pf-phone" name="phone" type="tel" class="input" maxlength="20" value="' + escapeHtml(u.phone) + '" required></div>' +
-                '<div class="field"><label for="pf-role">Your role in church</label><select id="pf-role" name="churchRole" class="input">' + roleOptions(u.churchRole) + '</select></div>' +
+                '<div class="field"><label for="pf-role">Your role in church</label><input id="pf-role" name="churchRole" class="input" maxlength="40" value="' + escapeHtml(u.churchRole) + '" placeholder="e.g. Church helper"></div>' +
               '</div>' +
               '<div class="field"><span style="font-weight:700;">Services you usually help plan</span>' + serviceChecks('pf', u.services) + '</div>' +
               '<div><button type="submit" class="btn btn-primary">Save profile</button></div>' +
@@ -3759,7 +3801,7 @@
         var data = {
           fullName: form.fullName.value.trim(),
           phone: form.phone.value.trim(),
-          churchRole: form.churchRole.value,
+          churchRole: form.churchRole.value.trim(),
           services: readServices(form, 'pf')
         };
         if (!data.fullName || !data.phone || !data.churchRole) {
@@ -3882,7 +3924,7 @@
           '</section>';
         }
         if (auth.adminMsg) html += msgHtml(auth.adminMsg.text, auth.adminMsg.ok);
-        html += '<section class="panel" aria-labelledby="pending-heading">' +
+        if (pending.length) html += '<section class="panel" aria-labelledby="pending-heading">' +
           '<h2 id="pending-heading" class="panel-title">Waiting for approval (' + pending.length + ')</h2>' +
           (pending.length
             ? '<p class="panel-sub">Only approve people you know are helping plan the roster.</p><div class="coord-list">' + pending.map(coordCard).join('') + '</div>'
