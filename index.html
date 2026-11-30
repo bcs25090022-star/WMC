@@ -3186,6 +3186,7 @@
       var ACCOUNTS_KEY = 'church-scheduling-accounts-v1';
       var DEMO_ADMIN_EMAIL = 'admin@demo.church';
       var DEMO_ADMIN_PASSWORD = 'demo1234';
+      var DEMO_ADMIN_NAME = 'Miss Tian';
 
       function demoHash(text) {
         var h = 5381;
@@ -3288,11 +3289,12 @@
           var fails = (db.fails[em] || []).filter(function (t) { return Date.parse(t) > cutoff; });
           if (fails.length >= 5) return reply(429, { message: 'Too many tries. Wait 15 minutes, then try again.' });
           var u = db.users.filter(function (x) { return x.email === em; })[0];
-          if (!u || u.pw !== demoHash(body.password || '')) {
+          var nameOk = u && clean(body.fullName, 80).toLowerCase().replace(/\s+/g, ' ') === u.fullName.toLowerCase().replace(/\s+/g, ' ');
+          if (!u || !nameOk || u.pw !== demoHash(body.password || '')) {
             fails.push(now);
             db.fails[em] = fails;
             saveAccounts(db);
-            return reply(401, { message: 'Email or password is wrong.' });
+            return reply(401, { message: 'Full name, email or password is wrong.' });
           }
           if (u.status === 'disabled') return reply(403, { message: 'Your account is turned off. Ask an admin to turn it back on.' });
           delete db.fails[em];
@@ -3535,7 +3537,8 @@
               '<p class="panel-sub">For church coordinators who plan the roster. Volunteers do not need an account.</p>' +
               '<form id="login-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
-                '<div class="demo-box"><strong>Prototype demo.</strong> Log in as the church admin with <code>' + DEMO_ADMIN_EMAIL + '</code> and password <code>' + DEMO_ADMIN_PASSWORD + '</code>, or create your own account. Please do not use a real password here.</div>' +
+                '<div class="demo-box"><strong>Prototype demo.</strong> Log in as the church admin:<br>Full name: <code>' + DEMO_ADMIN_NAME + '</code><br>Email: <code>' + DEMO_ADMIN_EMAIL + '</code><br>Password: <code>' + DEMO_ADMIN_PASSWORD + '</code><br>Or create your own account. Please do not use a real password here.</div>' +
+                '<div class="field"><label for="login-name">Full name</label><input id="login-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
                 '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
                 '<div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required></div>' +
                 '<button type="submit" class="btn btn-primary"' + busy + '>' + (auth.busy ? 'Logging in…' : 'Log in') + '</button>' +
@@ -3608,11 +3611,12 @@
       }
 
       function submitLogin(form) {
+        var fullName = form.fullName.value.trim();
         var email = form.email.value.trim();
         var password = form.password.value;
-        if (!email || !password) { auth.message = 'Please type your email and password.'; auth.messageOk = false; renderAuth(); return; }
+        if (!fullName || !email || !password) { auth.message = 'Please type your full name, email and password.'; auth.messageOk = false; renderAuth(); return; }
         setAuthBusy(true);
-        api('POST', '/api/auth/login', { email: email, password: password }).then(function (r) {
+        api('POST', '/api/auth/login', { fullName: fullName, email: email, password: password }).then(function (r) {
           auth.busy = false;
           if (r.ok) {
             auth.user = r.body.user;
@@ -3625,6 +3629,8 @@
           renderAuth();
           var el = document.getElementById('login-email');
           if (el) el.value = email;
+          var nm = document.getElementById('login-name');
+          if (nm) nm.value = fullName;
         }).catch(function () {
           auth.busy = false;
           auth.message = 'Could not reach the app. Check your internet connection.';
