@@ -3204,11 +3204,11 @@
           users: [
             { id: 1, email: DEMO_ADMIN_EMAIL, fullName: 'Miss Tian', phone: '012-345 6789', churchRole: 'Church helper', services: [0, 1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: true, mustChangePassword: false, createdAt: ago(30), lastLoginAt: ago(1) },
             { id: 2, email: 'daniel@demo.church', fullName: 'Daniel Wong', phone: '013-222 3344', churchRole: 'Ministry coordinator', services: [0], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: false, mustChangePassword: false, createdAt: ago(20), lastLoginAt: ago(3) },
-            { id: 3, email: 'grace@demo.church', fullName: 'Grace Ting', phone: '016-555 7788', churchRole: 'Church helper', services: [1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'pending', isAdmin: false, mustChangePassword: false, createdAt: ago(0.2), lastLoginAt: null }
+            { id: 3, email: 'grace@demo.church', fullName: 'Grace Ting', phone: '016-555 7788', churchRole: 'Church helper', services: [1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: false, mustChangePassword: false, createdAt: ago(5), lastLoginAt: ago(2) }
           ],
           activity: [
-            { id: 3, by: 'Grace Ting', action: 'signup', detail: 'Waiting for approval', at: ago(0.2) },
-            { id: 2, by: 'Miss Tian', action: 'approve', detail: 'Daniel Wong', at: ago(19) },
+            { id: 3, by: 'Grace Ting', action: 'signup', detail: null, at: ago(5) },
+            { id: 2, by: 'Daniel Wong', action: 'signup', detail: null, at: ago(20) },
             { id: 1, by: 'Miss Tian', action: 'signup', detail: 'First account, made Admin', at: ago(30) }
           ]
         };
@@ -3219,7 +3219,10 @@
           var raw = window.localStorage.getItem(ACCOUNTS_KEY);
           if (raw) {
             var parsed = JSON.parse(raw);
-            if (parsed && Array.isArray(parsed.users)) return parsed;
+            if (parsed && Array.isArray(parsed.users)) {
+              parsed.users.forEach(function (u) { if (u.status === 'pending') u.status = 'active'; });
+              return parsed;
+            }
           }
         } catch (err) { /* ignore */ }
         var fresh = seedAccounts();
@@ -3275,10 +3278,10 @@
           if (!body.password || body.password.length < 8) return reply(400, { message: 'Password must be at least 8 characters.' });
           if (db.users.some(function (u) { return u.email === email; })) return reply(409, { message: 'An account with this email already exists. Log in instead.' });
           var first = db.users.length === 0;
-          var nu = { id: db.nextId++, email: email, fullName: clean(body.fullName, 80), phone: clean(body.phone, 20), churchRole: body.churchRole, services: services(body.services), pw: demoHash(body.password), status: first ? 'active' : 'pending', isAdmin: first, mustChangePassword: false, createdAt: now, lastLoginAt: now };
+          var nu = { id: db.nextId++, email: email, fullName: clean(body.fullName, 80), phone: clean(body.phone, 20), churchRole: body.churchRole, services: services(body.services), pw: demoHash(body.password), status: 'active', isAdmin: first, mustChangePassword: false, createdAt: now, lastLoginAt: now };
           db.users.push(nu);
           db.sessionUserId = nu.id;
-          logIt(nu.fullName, 'signup', first ? 'First account, made Admin' : 'Waiting for approval');
+          logIt(nu.fullName, 'signup', first ? 'First account, made Admin' : null);
           saveAccounts(db);
           return reply(201, { user: publicUser(nu) });
         }
@@ -3551,7 +3554,7 @@
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
               '<h2 id="auth-title" class="panel-title">Create a coordinator account</h2>' +
-              '<p class="panel-sub">An admin approves new accounts before they can see the roster.</p>' +
+              '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
               '<form id="signup-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
@@ -3888,7 +3891,7 @@
           '</section>';
         }
         if (auth.adminMsg) html += msgHtml(auth.adminMsg.text, auth.adminMsg.ok);
-        html += '<section class="panel" aria-labelledby="pending-heading">' +
+        if (pending.length) html += '<section class="panel" aria-labelledby="pending-heading">' +
           '<h2 id="pending-heading" class="panel-title">Waiting for approval (' + pending.length + ')</h2>' +
           (pending.length
             ? '<p class="panel-sub">Only approve people you know are helping plan the roster.</p><div class="coord-list">' + pending.map(coordCard).join('') + '</div>'
