@@ -3226,9 +3226,6 @@
       // The real MVP keeps accounts in an online database with proper password hashing.
       // Here everything lives in this browser so testers can try the screens. Not secure: demo only.
       var ACCOUNTS_KEY = 'church-scheduling-accounts-v1';
-      var DEMO_ADMIN_EMAIL = 'tian@demo.church';
-      var DEMO_ADMIN_PASSWORD = 'demo1234';
-      var DEMO_ADMIN_NAME = 'Miss Tian';
 
       function demoHash(text) {
         var h = 5381;
@@ -3237,23 +3234,8 @@
       }
 
       function seedAccounts() {
-        var now = new Date();
-        var ago = function (days) { return new Date(now.getTime() - days * 86400000).toISOString(); };
-        return {
-          nextId: 4,
-          sessionUserId: null,
-          fails: {},
-          users: [
-            { id: 1, email: DEMO_ADMIN_EMAIL, fullName: 'Miss Tian', phone: '012-345 6789', churchRole: 'Church helper', services: [0, 1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: true, mustChangePassword: false, createdAt: ago(30), lastLoginAt: ago(1) },
-            { id: 2, email: 'daniel@demo.church', fullName: 'Daniel Wong', phone: '013-222 3344', churchRole: 'Ministry coordinator', services: [0], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: false, mustChangePassword: false, createdAt: ago(20), lastLoginAt: ago(3) },
-            { id: 3, email: 'grace@demo.church', fullName: 'Grace Ting', phone: '016-555 7788', churchRole: 'Church helper', services: [1], pw: demoHash(DEMO_ADMIN_PASSWORD), status: 'active', isAdmin: false, mustChangePassword: false, createdAt: ago(5), lastLoginAt: ago(2) }
-          ],
-          activity: [
-            { id: 3, by: 'Grace Ting', action: 'signup', detail: null, at: ago(5) },
-            { id: 2, by: 'Daniel Wong', action: 'signup', detail: null, at: ago(20) },
-            { id: 1, by: 'Miss Tian', action: 'signup', detail: 'First account, made Admin', at: ago(30) }
-          ]
-        };
+        // No sample coordinators: the list only shows people who signed up or logged in.
+        return { nextId: 1, sessionUserId: null, fails: {}, users: [], activity: [] };
       }
 
       function loadAccounts() {
@@ -3263,6 +3245,14 @@
             var parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.users)) {
               parsed.users.forEach(function (u) { if (u.status === 'pending') u.status = 'active'; });
+              // Remove the old sample coordinators from earlier versions.
+              var keep = parsed.users.filter(function (u) { return !/@demo\.church$/.test(u.email); });
+              if (keep.length !== parsed.users.length) {
+                if (!keep.some(function (u) { return u.id === parsed.sessionUserId; })) parsed.sessionUserId = null;
+                parsed.users = keep;
+                parsed.activity = [];
+                saveAccounts(parsed);
+              }
               return parsed;
             }
           }
