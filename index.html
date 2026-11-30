@@ -3271,7 +3271,7 @@
           if (!clean(body.fullName, 80)) return reply(400, { message: 'Please type your full name.' });
           if (email.indexOf('@') < 1) return reply(400, { message: 'Please type a valid email address.' });
           if (!clean(body.phone, 20)) return reply(400, { message: 'Please type your phone number.' });
-          if (ROLES.indexOf(body.churchRole) < 0) return reply(400, { message: 'Please choose your role in church.' });
+          if (CHURCH_ROLES.indexOf(body.churchRole) < 0) return reply(400, { message: 'Please choose your role in church.' });
           if (!body.password || body.password.length < 8) return reply(400, { message: 'Password must be at least 8 characters.' });
           if (db.users.some(function (u) { return u.email === email; })) return reply(409, { message: 'An account with this email already exists. Log in instead.' });
           var first = db.users.length === 0;
@@ -3288,13 +3288,15 @@
           var cutoff = Date.now() - 15 * 60000;
           var fails = (db.fails[em] || []).filter(function (t) { return Date.parse(t) > cutoff; });
           if (fails.length >= 5) return reply(429, { message: 'Too many tries. Wait 15 minutes, then try again.' });
+          // Prototype: any full name, email and password logs in.
+          // A known email opens that account; a new email becomes an admin account.
+          if (!clean(body.fullName, 80) || em.indexOf('@') < 1 || !body.password) {
+            return reply(400, { message: 'Please type your full name, email and password.' });
+          }
           var u = db.users.filter(function (x) { return x.email === em; })[0];
-          var nameOk = u && clean(body.fullName, 80).toLowerCase().replace(/\s+/g, ' ') === u.fullName.toLowerCase().replace(/\s+/g, ' ');
-          if (!u || !nameOk || u.pw !== demoHash(body.password || '')) {
-            fails.push(now);
-            db.fails[em] = fails;
-            saveAccounts(db);
-            return reply(401, { message: 'Full name, email or password is wrong.' });
+          if (!u) {
+            u = { id: db.nextId++, email: em, fullName: clean(body.fullName, 80), phone: '-', churchRole: 'Church helper', services: [0, 1], pw: demoHash(body.password), status: 'active', isAdmin: true, mustChangePassword: false, createdAt: now, lastLoginAt: null };
+            db.users.push(u);
           }
           if (u.status === 'disabled') return reply(403, { message: 'Your account is turned off. Ask an admin to turn it back on.' });
           delete db.fails[em];
@@ -3313,7 +3315,7 @@
 
         if (path === '/api/profile' && method === 'PUT') {
           var g1 = activeGuard(); if (g1) return g1;
-          if (!clean(body.fullName, 80) || !clean(body.phone, 20) || ROLES.indexOf(body.churchRole) < 0) return reply(400, { message: 'Name, phone and church role are needed.' });
+          if (!clean(body.fullName, 80) || !clean(body.phone, 20) || CHURCH_ROLES.indexOf(body.churchRole) < 0) return reply(400, { message: 'Name, phone and church role are needed.' });
           me.fullName = clean(body.fullName, 80);
           me.phone = clean(body.phone, 20);
           me.churchRole = body.churchRole;
@@ -3390,7 +3392,7 @@
       }
 
       // ---- Coordinator accounts: log in, sign up, profile, coordinators (admin) ----
-      var ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
+      var CHURCH_ROLES = ['Church helper', 'Ministry coordinator', 'Pastor', 'Other'];
       var auth = {
         user: null,
         mode: 'login',        // login | signup | waiting | change | offline
@@ -3432,7 +3434,7 @@
 
       function roleOptions(selected) {
         var html = '<option value="">Choose one</option>';
-        ROLES.forEach(function (r) {
+        CHURCH_ROLES.forEach(function (r) {
           html += '<option value="' + escapeHtml(r) + '"' + (r === selected ? ' selected' : '') + '>' + escapeHtml(r) + '</option>';
         });
         return html;
@@ -3534,10 +3536,9 @@
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
               '<h2 id="auth-title" class="panel-title">Log in</h2>' +
-              '<p class="panel-sub">For church coordinators who plan the roster. Volunteers do not need an account.</p>' +
+              '<p class="panel-sub">For church coordinators who plan the roster.</p>' +
               '<form id="login-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
-                '<div class="demo-box"><strong>Prototype demo.</strong> Log in as the church admin:<br>Full name: <code>' + DEMO_ADMIN_NAME + '</code><br>Email: <code>' + DEMO_ADMIN_EMAIL + '</code><br>Password: <code>' + DEMO_ADMIN_PASSWORD + '</code><br>Or create your own account. Please do not use a real password here.</div>' +
                 '<div class="field"><label for="login-name">Full name</label><input id="login-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
                 '<div class="field"><label for="login-email">Email</label><input id="login-email" name="email" type="email" class="input" autocomplete="email" required></div>' +
                 '<div class="field"><label for="login-password">Password</label><input id="login-password" name="password" type="password" class="input" autocomplete="current-password" required></div>' +
@@ -3550,7 +3551,7 @@
           html =
             '<section class="panel" aria-labelledby="auth-title">' +
               '<h2 id="auth-title" class="panel-title">Create a coordinator account</h2>' +
-              '<p class="panel-sub">An admin approves new accounts before they can see the roster. Prototype: this account is saved in this browser only, so do not use a real password.</p>' +
+              '<p class="panel-sub">An admin approves new accounts before they can see the roster.</p>' +
               '<form id="signup-form" class="auth-form" novalidate>' +
                 msgHtml(auth.message, auth.messageOk) +
                 '<div class="field"><label for="su-name">Full name</label><input id="su-name" name="fullName" class="input" autocomplete="name" maxlength="80" required></div>' +
@@ -3572,7 +3573,6 @@
               msgHtml(auth.message, auth.messageOk) +
               '<p>Thanks, <strong>' + escapeHtml(auth.user ? auth.user.fullName : '') + '</strong>. Your account is made.</p>' +
               '<p>Before you can see the roster, an admin (such as Miss Tian) needs to approve you. Ask them to open <strong>Coordinators</strong> and tap <strong>Approve</strong>.</p>' +
-              '<div class="demo-box" style="margin-top:12px;"><strong>Prototype demo:</strong> tap Log out, log in as the admin (<code>' + DEMO_ADMIN_EMAIL + '</code>), approve yourself on the Coordinators page, then log back in.</div>' +
               '<div class="coord-actions" style="margin-top:14px;">' +
                 '<button type="button" class="btn btn-primary" id="auth-recheck-btn"' + busy + '>I have been approved</button>' +
                 '<button type="button" class="btn btn-secondary" id="logout-btn">Log out</button>' +
