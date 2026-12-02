@@ -1736,7 +1736,7 @@
 
   <footer class="site-footer">
     <div class="footer-card">
-      <p>Prototype: roster data and demo accounts are saved in this browser on this device only.</p>
+      <p>Prototype: the roster is saved in this browser on this device only. The coordinator list is shared online.</p>
       <button type="button" id="reset-sample-btn" class="btn btn-secondary btn-sm">Clear all data</button>
     </div>
   </footer>
@@ -3531,6 +3531,7 @@
 
       function enterApp() {
         auth.busy = false;
+        shareCoordinator(auth.user);
         var authBox = document.getElementById('auth-view');
         if (authBox) authBox.innerHTML = '';
         document.body.classList.remove('auth-mode');
@@ -3800,6 +3801,7 @@
           if (r.ok) {
             auth.user = r.body.user;
             auth.profileMsg = { text: 'Profile saved.', ok: true };
+            shareCoordinator(auth.user);
           } else {
             auth.profileMsg = { text: r.body.message || 'Could not save your profile.', ok: false };
           }
@@ -3845,24 +3847,6 @@
         profile_edit: 'updated their profile'
       };
 
-      function loadAdminData() {
-        if (auth.loadingAdmin) return;
-        auth.loadingAdmin = true;
-        Promise.all([api('GET', '/api/coordinators')]).then(function (rs) {
-          auth.loadingAdmin = false;
-          if (rs[0].status === 401) { authLost(); return; }
-          if (!rs[0].ok) { auth.adminMsg = { text: 'Could not load the coordinator list.', ok: false }; auth.coordinators = []; render(); return; }
-          auth.coordinators = rs[0].body.coordinators || [];
-          if (ui.route === 'coordinators') render();
-        }).catch(function () {
-          auth.loadingAdmin = false;
-          auth.adminMsg = { text: 'Could not load the coordinator list. Check your internet connection.', ok: false };
-          auth.coordinators = [];
-          auth.activity = [];
-          render();
-        });
-      }
-
       function coordCard(c) {
         var me = auth.user && c.id === auth.user.id;
         var tags = '<span class="status-tag status-' + c.status + '">' +
@@ -3892,24 +3876,76 @@
         '</div>';
       }
 
+      // ---- Shared coordinator list (online) ----
+      // The roster stays in this browser, but the list of coordinators who logged in
+      // is saved online so everyone testing the prototype sees the same list.
+      // Only name, church role, services and login time are shared. Passwords and phone numbers are not.
+      var SHARED_LIST_URL = 'https://church-scheduling-mvp.bcs25090022.workers.dev/api/prototype/coordinators';
+      var SHARED_ID_KEY = 'church-scheduling-shared-id';
+
+      function sharedId() {
+        try { return parseInt(window.localStorage.getItem(SHARED_ID_KEY), 10) || null; } catch (err) { return null; }
+      }
+
+      function shareCoordinator(u) {
+        if (!u || !window.fetch) return;
+        fetch(SHARED_LIST_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: u.email, fullName: u.fullName, churchRole: u.churchRole, services: u.services })
+        }).then(function (res) { return res.ok ? res.json() : null; }).then(function (b) {
+          if (b && b.id) {
+            try { window.localStorage.setItem(SHARED_ID_KEY, String(b.id)); } catch (err) { /* ignore */ }
+            if (ui.route === 'coordinators') { auth.coordinators = null; render(); }
+          }
+        }).catch(function () { /* offline: the local list still works */ });
+      }
+
+      function loadAdminData() {
+        if (auth.loadingAdmin) return;
+        auth.loadingAdmin = true;
+        var useLocal = function () {
+          return api('GET', '/api/coordinators').then(function (r) {
+            auth.coordinators = r.ok ? (r.body.coordinators || []).filter(function (c) { return c.status !== 'disabled'; }) : [];
+            auth.coordinatorsShared = false;
+          });
+        };
+        fetch(SHARED_LIST_URL, { cache: 'no-store' }).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        }).then(function (b) {
+          auth.coordinators = b.coordinators || [];
+          auth.coordinatorsShared = true;
+        }).catch(function () {
+          return useLocal();
+        }).then(function () {
+          auth.loadingAdmin = false;
+          if (ui.route === 'coordinators') render();
+        });
+      }
+
       function renderCoordinatorsScreen() {
         if (!auth.coordinators) {
           loadAdminData();
           return '<div class="empty-note">Loading coordinators…</div>';
         }
-        var list = auth.coordinators.filter(function (c) { return c.status !== 'disabled'; });
+        var myId = sharedId();
+        var list = auth.coordinators;
         var cards = list.map(function (c) {
-          var me = auth.user && c.id === auth.user.id;
+          var me = auth.coordinatorsShared
+            ? (myId && c.id === myId)
+            : (auth.user && c.id === auth.user.id);
           return '<div class="coord-card">' +
             '<div class="coord-name">' + escapeHtml(c.fullName) + (me ? ' (you)' : '') + '</div>' +
             '<div class="coord-meta">' + escapeHtml(c.churchRole) + ' · ' + escapeHtml(servicesText(c.services)) + '</div>' +
-            '<div class="coord-meta">' + escapeHtml(c.email) + (c.phone && c.phone !== '-' ? ' · ' + escapeHtml(c.phone) : '') + '</div>' +
+            (c.lastLoginAt ? '<div class="coord-meta">Last login ' + escapeHtml(fmtWhen(c.lastLoginAt)) + '</div>' : '') +
           '</div>';
         }).join('');
         return '<section class="panel" aria-labelledby="coord-heading">' +
           '<h2 id="coord-heading" class="panel-title">Coordinators (' + list.length + ')</h2>' +
-          '<p class="panel-sub">People who help plan the roster.</p>' +
-          (auth.adminMsg ? msgHtml(auth.adminMsg.text, auth.adminMsg.ok) : '') +
+          '<p class="panel-sub">' + (auth.coordinatorsShared
+            ? 'Everyone who has logged in to this prototype, on any device.'
+            : 'Could not reach the online list, so this shows people who logged in on this device only.') + '</p>' +
           '<div class="coord-list">' + cards + '</div>' +
         '</section>';
       }
